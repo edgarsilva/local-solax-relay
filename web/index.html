@@ -325,7 +325,7 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
 <section class="block">
   <div class="sechead">
     <h2 class="t">{{if .ConnID}}Frames of connection {{.ConnID}}{{else}}Messages{{end}}</h2>
-    <span class="cap">{{if .ConnID}}every stored frame{{else}}latest 60 of the last 24 hours{{end}}</span>
+    <span class="cap">{{if .ConnID}}latest 60 frames of this connection{{else}}latest 20 of the last 24 hours{{end}}</span>
     <div class="tabs">
       {{if .ConnID}}<a class="tab" href="/">All connections</a>
       {{else}}
@@ -350,7 +350,7 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
 </section>
 
 <details class="fold">
-  <summary><h2 class="t">Connections</h2><span class="cap">last 24 hours, up to 30 · {{.Stats.Conns}} stored in total, {{.Stats.Frames}} frames</span></summary>
+  <summary><h2 class="t">Connections</h2><span class="cap">latest 20 of the last 24 hours · {{.Stats.Conns}} stored in total, {{.Stats.Frames}} frames</span></summary>
   <div class="box scroll">
     <table class="conn">
       <thead><tr><th>#</th><th>Started</th><th>Device</th><th>Port</th><th>Mode</th><th>Up</th><th>Down</th><th>State</th></tr></thead>

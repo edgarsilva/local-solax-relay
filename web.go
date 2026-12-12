@@ -30,6 +30,8 @@ const (
 	maxAPIFrames   = 200
 	statsCacheTime = 30 * time.Second
 	recentWindow   = 24 * time.Hour
+	recentRows     = 20
+	connPageRows   = 60
 	chartStartHour = 6
 	chartEndHour   = 19
 	chartW         = 640
@@ -468,6 +470,13 @@ func (w *Web) buildChart(now time.Time) (chart, error) {
 	return c, nil
 }
 
+func rowLimit(connID int64) int {
+	if connID > 0 {
+		return connPageRows
+	}
+	return recentRows
+}
+
 func (w *Web) load(connID int64, filter string, private bool) (view, error) {
 	now := time.Now()
 	v := view{ConnID: connID, Filter: filter, Now: now, CanCut: w.ctl != nil, Private: private}
@@ -500,10 +509,10 @@ func (w *Web) load(connID int64, filter string, private bool) (view, error) {
 	if connID > 0 {
 		since = time.Time{}
 	}
-	if v.Conns, err = w.store.ConnsSince(30, since); err != nil {
+	if v.Conns, err = w.store.ConnsSince(recentRows, since); err != nil {
 		return v, err
 	}
-	v.Frames, err = w.store.FramesSince(connID, 0, 60, filter != "all", since)
+	v.Frames, err = w.store.FramesSince(connID, 0, rowLimit(connID), filter != "all", since)
 	return v, err
 }
 
