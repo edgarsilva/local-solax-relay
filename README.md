@@ -194,6 +194,8 @@ systemctl daemon-reload && systemctl enable --now solax-relay
 
 ## Development
 
+`make help` lists the common tasks: `make build`, `make run`, `make check` (gofmt, vet and tests), `make deploy HOST=root@relay`, `make docker`, `make up` and `make down`.
+
 ```
 go vet ./...
 go test -race -count=1 ./...
