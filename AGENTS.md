@@ -4,16 +4,26 @@ This file is for an AI agent that sets up this project for a user. Read `README.
 
 ## Rules
 
-- ASK before you change anything outside this project: DNS rules, router or firewall settings, device restarts, systemd units on a host, and any step that stops the inverters from reaching the SolaX cloud.
+- ASK before you change anything outside this project: creating a container or VM, DNS rules, router or firewall settings, device restarts, systemd units on a host, and any step that stops the inverters from reaching the SolaX cloud.
 - Make a backup of a configuration file before you edit it. Tell the user how to undo each change.
 - Never print the dashboard password, the MQTT credentials of the inverters, or private keys. Do not put them in logs, commits or reports.
 - Do not expose port 8080 to the internet. Do not start the dashboard on a non-loopback address without `-web-auth-file`.
 - Verify every step with evidence (command output, an HTTP status, a log line). Do not report a step as done without it.
 - Do not cut the cloud (local mode) until the user says so, and not before the relay has run in forward mode for at least 24 hours.
 
-## Step 0: collect facts
+## Step 0: choose the host and collect facts
 
-Ask the user, or find out with their consent:
+First ask where the relay will run. Offer to create the host for the user:
+
+| Option | What you do |
+|---|---|
+| This computer | Install the service here. Check that the inverters can reach this computer at a fixed IP address, and that it stays on. |
+| A Proxmox VE host | Offer to create a small LXC container (Debian, 1 core, 512 MB RAM, 2 GB disk) or a VM. Give it a fixed IP address on a network the inverters can reach. |
+| Another Linux box, a Raspberry Pi, a NAS or a Docker host | Use it as it is. Tell the user the requirements below. |
+
+ASK before you create a container or VM, and tell the user the name, the IP address and the resources you plan to use. Do not touch other guests on the host. Verify that you can log in to the new host (for example with ssh) before you continue.
+
+Then ask the user, or find out with their consent:
 
 | Fact | How |
 |---|---|
