@@ -108,6 +108,8 @@ h2.t { font-size:1.3rem; font-weight:700; letter-spacing:-.01em; }
 .frame .pv { font-family:var(--font-mono); font-size:11.5px; color:var(--muted); overflow-wrap:anywhere; }
 .btn { font-family:var(--font-mono); font-size:12px; padding:5px 14px; border-radius:999px; border:1px solid var(--line); background:var(--surface-2); color:var(--fg); cursor:pointer; }
 .btn:hover { border-color:var(--accent); color:var(--accent); }
+.btn.eye { display:inline-flex; align-items:center; gap:7px; }
+.btn.eye[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); border-color:var(--accent-soft); }
 
 details.fold > summary { list-style:none; cursor:pointer; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px; }
 details.fold > summary::-webkit-details-marker { display:none; }
@@ -153,7 +155,7 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
         <label><input type="radio" name="rf" value="180"><span>3m</span></label>
         <label><input type="radio" name="rf" value="300"><span>5m</span></label>
       </div>
-      <a href="/shapes">frame shapes</a><span>API: <code>/api/inverters</code> · <code>/api/frames?publish=1</code> · <code>/api/series</code></span>
+      <button class="btn eye" id="eye" type="button" aria-pressed="{{if .Private}}true{{else}}false{{end}}" title="Hide or show IP addresses and serial numbers">{{if .Private}}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.2A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a14 14 0 0 1-2.6 3.4M6.5 7.6C4.5 9 3.2 10.9 2.5 12c1 2 4.5 6 9.5 6 1.4 0 2.7-.3 3.8-.8"/><path d="M9.9 10a3 3 0 0 0 4.1 4.1"/></svg>{{else}}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>{{end}}<span>{{if .Private}}sensitive data hidden{{else}}hide sensitive data{{end}}</span></button><a href="/shapes">frame shapes</a><span>API: <code>/api/inverters</code> · <code>/api/frames?publish=1</code> · <code>/api/series</code></span>
     </div>
   </header>
   <div id="live" data-src="/fragment?f={{.Filter}}&amp;conn={{.ConnID}}">{{template "live" .}}</div>
@@ -187,6 +189,12 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
     });
   });
   arm(Number(chosen));
+  var eye = document.getElementById("eye");
+  if (eye) eye.addEventListener("click", function () {
+    var on = eye.getAttribute("aria-pressed") !== "true";
+    document.cookie = "privacy=" + (on ? "1" : "") + "; path=/; max-age=" + (on ? 31536000 : 0) + "; SameSite=Lax";
+    location.reload();
+  });
   document.addEventListener("change", function (e) {
     var box = e.target.closest("[data-cut]");
     if (!box) return;
@@ -391,10 +399,10 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
   {{else if .Text}}
   <div class="sec"><h4>Text payload <button class="btn" type="button" data-copy="p-text">copy</button></h4><pre id="p-text">{{.Text}}</pre></div>
   {{end}}
-  {{if .HasPay}}
+  {{if and .HasPay (not .Private)}}
   <div class="sec"><h4>Payload hex <button class="btn" type="button" data-copy="p-hex">copy</button></h4><pre id="p-hex">{{.PayloadHx}}</pre></div>
   {{end}}
-  <div class="sec"><h4>Whole packet</h4><pre>{{.Dump}}</pre></div>
+  {{if .Private}}<p class="cap">Hex and packet dump are hidden while sensitive data is hidden.</p>{{else}}<div class="sec"><h4>Whole packet</h4><pre>{{.Dump}}</pre></div>{{end}}
 </div>
 {{end}}
 
@@ -508,6 +516,8 @@ h2.t { font-size:1.3rem; font-weight:700; letter-spacing:-.01em; }
 .frame .pv { font-family:var(--font-mono); font-size:11.5px; color:var(--muted); overflow-wrap:anywhere; }
 .btn { font-family:var(--font-mono); font-size:12px; padding:5px 14px; border-radius:999px; border:1px solid var(--line); background:var(--surface-2); color:var(--fg); cursor:pointer; }
 .btn:hover { border-color:var(--accent); color:var(--accent); }
+.btn.eye { display:inline-flex; align-items:center; gap:7px; }
+.btn.eye[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); border-color:var(--accent-soft); }
 
 details.fold > summary { list-style:none; cursor:pointer; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px; }
 details.fold > summary::-webkit-details-marker { display:none; }

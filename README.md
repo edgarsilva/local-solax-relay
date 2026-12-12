@@ -16,6 +16,8 @@ inverter ──MQTT/TLS──► solax-relay                                 (lo
 - **Local mode:** the relay answers the inverter itself, the way the cloud does. Nothing goes to SolaX. The inverter keeps working and keeps sending data every 5 minutes.
 - **Dashboard and API:** current power, a chart of today, every message with a payload viewer, and JSON for scripts.
 
+![The dashboard with sensitive data hidden](docs/screenshots/dashboard.png)
+
 This is an unofficial tool for your own devices on your own network. It is not affiliated with SolaX. It was built and tested on the X1-Micro-4in1-G2 only. Other models may use other frame layouts (see `docs/protocol.md`).
 
 ## Requirements
@@ -88,6 +90,7 @@ To go back, switch the card off. If the relay is down, remove the DNS rewrite an
 | How the data travels | the path of the data, with the power of the forwarded and the local inverters |
 | Messages | the latest 60 MQTT messages of the last 24 hours; **View** opens the decoded values, JSON, hex and the packet dump |
 | Connections | connections of the last 24 hours (fold); open one to see all of its frames |
+| Eye button | hides IP addresses and serial numbers (and the hex dumps) in the page, for screenshots; the JSON API is not changed |
 | Frame shapes (`/shapes`) | one row per kind of frame ever seen: direction, type, topic, sizes, count |
 
 The refresh buttons (5s to 5m) set how often the page reloads. The inverters send new data every 5 minutes, so a short interval only shows the age of the data.
@@ -127,7 +130,7 @@ curl -u user:password http://relay:8080/api/inverters
 
 ## Home Assistant
 
-The relay has no Home Assistant integration yet. You can read it with a REST sensor in `configuration.yaml`:
+Home Assistant can read the relay today by polling the JSON API. Use a REST sensor in `configuration.yaml`:
 
 ```yaml
 sensor:
@@ -145,6 +148,14 @@ sensor:
 ```
 
 Use `value_json.energy_today_kwh` for the energy of the day (`device_class: energy`, `unit_of_measurement: kWh`, `state_class: total_increasing`). The inverters send new values every 5 minutes, so a shorter `scan_interval` adds nothing.
+
+## Coming soon
+
+- **MQTT publishing with Home Assistant discovery.** The relay will publish every live frame to your own MQTT broker, so Home Assistant receives the values locally without polling.
+- **Webhook push.** The relay will send each live frame as JSON to a URL you choose.
+- **Grafana stack (LGTM).** A Prometheus `/metrics` endpoint for Mimir or any Prometheus, and logs of the messages for Loki.
+
+Until then, poll the JSON API as shown above.
 
 ## Run it as a service
 

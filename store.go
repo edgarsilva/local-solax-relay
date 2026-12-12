@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"database/sql"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -572,4 +573,22 @@ func redactStoredConnects(db *sql.DB) error {
 	}
 	_, err = db.Exec(`INSERT INTO meta(key, value) VALUES('connect_redacted', '1')`)
 	return err
+}
+
+// Serials returns the serial numbers seen in live frames.
+func (s *Store) Serials() ([]string, error) {
+	rows, err := s.rdb.Query(`SELECT topic FROM frames WHERE topic >= 'loc/tsp/' AND topic < 'loc/tsp0' AND dir = 'up' AND payload_len = 168 GROUP BY topic`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var t string
+		if err := rows.Scan(&t); err != nil {
+			return nil, err
+		}
+		out = append(out, t[strings.LastIndex(t, "/")+1:])
+	}
+	return out, rows.Err()
 }

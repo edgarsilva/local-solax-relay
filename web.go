@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -44,6 +45,8 @@ type Web struct {
 	ctl   CloudControl
 
 	mu       sync.Mutex
+	serials  []string
+	serialAt time.Time
 	stats    Stats
 	statsAt  time.Time
 	statsErr error
@@ -95,6 +98,58 @@ func NewWeb(store *Store, names map[string]string, loc *time.Location, ctl Cloud
 	mux.Handle("GET /fonts/", http.StripPrefix("/fonts/", w.cached(http.FileServerFS(fonts))))
 	mux.HandleFunc("POST /api/inverters/{ip}/cloud-cut", w.cloudCut)
 	return mux, nil
+}
+
+func (w *Web) private(r *http.Request) bool {
+	if r.URL.Query().Get("privacy") == "1" {
+		return true
+	}
+	c, err := r.Cookie("privacy")
+	return err == nil && c.Value == "1"
+}
+
+var ipPattern = regexp.MustCompile(`(data-cut=")?\b\d{1,3}(?:\.\d{1,3}){3}\b`)
+
+func shortSerial(s string) string {
+	if len(s) <= 6 {
+		return "…"
+	}
+	return s[:3] + "…" + s[len(s)-3:]
+}
+
+func (w *Web) knownSerials() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if time.Since(w.serialAt) > time.Minute {
+		if list, err := w.store.Serials(); err == nil {
+			w.serials, w.serialAt = list, time.Now()
+		}
+	}
+	return w.serials
+}
+
+func (w *Web) mask(page string) string {
+	var pairs []string
+	ips := make([]string, 0, len(w.names))
+	for ip := range w.names {
+		ips = append(ips, ip)
+	}
+	sort.Strings(ips)
+	for i, ip := range ips {
+		pairs = append(pairs, w.names[ip], "Inverter "+string(rune('A'+i%26)))
+	}
+	for _, sn := range w.knownSerials() {
+		pairs = append(pairs, sn, shortSerial(sn))
+	}
+	if len(pairs) > 0 {
+		page = strings.NewReplacer(pairs...).Replace(page)
+	}
+	return ipPattern.ReplaceAllStringFunc(page, func(m string) string {
+		if strings.HasPrefix(m, `data-cut="`) {
+			return m
+		}
+		return "x.x.x.x"
+	})
 }
 
 func (w *Web) cached(h http.Handler) http.Handler {
@@ -277,6 +332,7 @@ type view struct {
 	ForwardW  int
 	LocalW    int
 	CanCut    bool
+	Private   bool
 	Chart     chart
 	Stats     Stats
 	Conns     []ConnRow
@@ -412,9 +468,9 @@ func (w *Web) buildChart(now time.Time) (chart, error) {
 	return c, nil
 }
 
-func (w *Web) load(connID int64, filter string) (view, error) {
+func (w *Web) load(connID int64, filter string, private bool) (view, error) {
 	now := time.Now()
-	v := view{ConnID: connID, Filter: filter, Now: now, CanCut: w.ctl != nil}
+	v := view{ConnID: connID, Filter: filter, Now: now, CanCut: w.ctl != nil, Private: private}
 	var err error
 	if v.Stats, err = w.cachedStats(); err != nil {
 		return v, err
@@ -451,7 +507,7 @@ func (w *Web) load(connID int64, filter string) (view, error) {
 	return v, err
 }
 
-func (w *Web) render(rw http.ResponseWriter, tpl string, data any, err error) {
+func (w *Web) render(rw http.ResponseWriter, r *http.Request, tpl string, data any, err error) {
 	if err != nil {
 		log.Printf("web: %v", err)
 		http.Error(rw, "internal error", http.StatusInternalServerError)
@@ -464,6 +520,10 @@ func (w *Web) render(rw http.ResponseWriter, tpl string, data any, err error) {
 		return
 	}
 	rw.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if w.private(r) {
+		rw.Write([]byte(w.mask(buf.String())))
+		return
+	}
 	rw.Write(buf.Bytes())
 }
 
@@ -475,8 +535,8 @@ func filterOf(r *http.Request) string {
 }
 
 func (w *Web) index(rw http.ResponseWriter, r *http.Request) {
-	v, err := w.load(0, filterOf(r))
-	w.render(rw, "index.html", v, err)
+	v, err := w.load(0, filterOf(r), w.private(r))
+	w.render(rw, r, "index.html", v, err)
 }
 
 func (w *Web) conn(rw http.ResponseWriter, r *http.Request) {
@@ -485,14 +545,14 @@ func (w *Web) conn(rw http.ResponseWriter, r *http.Request) {
 		http.NotFound(rw, r)
 		return
 	}
-	v, err := w.load(id, "all")
-	w.render(rw, "index.html", v, err)
+	v, err := w.load(id, "all", w.private(r))
+	w.render(rw, r, "index.html", v, err)
 }
 
 func (w *Web) fragment(rw http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.ParseInt(r.URL.Query().Get("conn"), 10, 64)
-	v, err := w.load(id, filterOf(r))
-	w.render(rw, "live", v, err)
+	v, err := w.load(id, filterOf(r), w.private(r))
+	w.render(rw, r, "live", v, err)
 }
 
 type detail struct {
@@ -504,6 +564,7 @@ type detail struct {
 	PayloadHx string
 	Dump      string
 	HasPay    bool
+	Private   bool
 }
 
 func (w *Web) frame(rw http.ResponseWriter, r *http.Request) {
@@ -517,10 +578,13 @@ func (w *Web) frame(rw http.ResponseWriter, r *http.Request) {
 		http.NotFound(rw, r)
 		return
 	}
-	d := detail{Frame: f, Name: w.name(f.Src), Dump: dump(f.Data)}
+	d := detail{Frame: f, Name: w.name(f.Src), Dump: dump(f.Data), Private: w.private(r)}
 	if len(f.Payload) > 0 {
 		d.HasPay = true
 		d.PayloadHx = hex.EncodeToString(f.Payload[:min(len(f.Payload), maxHexBytes)])
+		if d.Private {
+			d.PayloadHx, d.Dump = "", ""
+		}
 		if isText(f.Payload) {
 			d.Text = string(f.Payload)
 			var out bytes.Buffer
@@ -533,7 +597,7 @@ func (w *Web) frame(rw http.ResponseWriter, r *http.Request) {
 			d.Telemetry = &t
 		}
 	}
-	w.render(rw, "detail", d, nil)
+	w.render(rw, r, "detail", d, nil)
 }
 
 type shapeRow struct {
@@ -552,7 +616,7 @@ type shapeRow struct {
 func (w *Web) shapes(rw http.ResponseWriter, r *http.Request) {
 	list, err := w.store.Shapes()
 	if err != nil {
-		w.render(rw, "shapes.html", nil, err)
+		w.render(rw, r, "shapes.html", nil, err)
 		return
 	}
 	merged := map[string]*shapeRow{}
@@ -606,7 +670,7 @@ func (w *Web) shapes(rw http.ResponseWriter, r *http.Request) {
 		}
 		return rows[i].Topic < rows[j].Topic
 	})
-	w.render(rw, "shapes.html", struct{ Rows []shapeRow }{rows}, nil)
+	w.render(rw, r, "shapes.html", struct{ Rows []shapeRow }{rows}, nil)
 }
 
 // BasicAuth wraps h with HTTP basic authentication.

@@ -194,3 +194,47 @@ func TestRecentWindow(t *testing.T) {
 		t.Errorf("unfiltered frames: %d", len(all))
 	}
 }
+
+func TestPrivacyMode(t *testing.T) {
+	store, err := OpenStore(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	id, _ := store.NewConn("192.0.2.101", 8883)
+	p := sampleTelemetryBytes()
+	store.AddFrame(id, "up", Frame{Data: p, Summary: `PUBLISH topic="loc/tsp/SX0000TEST001A" qos=0 payload=168B`, Topic: "loc/tsp/SX0000TEST001A", Payload: p})
+	store.AddFrame(id, "up", Frame{Data: []byte("x"), Summary: `CONNECT proto=MQTT v4 client="SX0000TEST001A" keepalive=120s`})
+	h, _ := NewWeb(store, map[string]string{"192.0.2.101": "Roof-East"}, nil, &fakeCtl{set: map[string]bool{}})
+
+	get := func(path string, private bool) string {
+		req := httptest.NewRequest("GET", path, nil)
+		if private {
+			req.AddCookie(&http.Cookie{Name: "privacy", Value: "1"})
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Body.String()
+	}
+	plain := get("/?f=all", false)
+	if !strings.Contains(plain, "SX0000TEST001A") || !strings.Contains(plain, "Roof-East") {
+		t.Fatal("fixture does not show identifiers when not private")
+	}
+	for _, path := range []string{"/?f=all", "/fragment?f=all", "/conn/1", "/frame/1", "/frame/2"} {
+		body := strings.ReplaceAll(get(path, true), `data-cut="192.0.2.101"`, "")
+		for _, secret := range []string{"SX0000TEST001A", "192.0.2.101", "Roof-East"} {
+			if strings.Contains(body, secret) {
+				t.Errorf("%s leaks %s", path, secret)
+			}
+		}
+	}
+	if !strings.Contains(get("/fragment", true), `data-cut="192.0.2.101"`) {
+		t.Error("switch lost its address")
+	}
+	if strings.Contains(get("/frame/1", true), "Whole packet") {
+		t.Error("packet dump shown in privacy mode")
+	}
+	if !strings.Contains(get("/?privacy=1", false), "SX0…01A") {
+		t.Error("query switch does not mask")
+	}
+}
