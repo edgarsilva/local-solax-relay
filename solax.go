@@ -133,3 +133,24 @@ func ParseVersionFrame(payload []byte) (serial, version string, ok bool) {
 	serial = strings.TrimRight(string(payload[8:22]), "\x00")
 	return serial, string(payload[versionStart:versionEnd]), true
 }
+
+// FrameChecksumOK reports whether the last two bytes of a binary inverter frame
+// hold the CRC-16 (polynomial 0x8005, initial value 0, no reflection, big endian)
+// of all bytes before them.
+func FrameChecksumOK(frame []byte) bool {
+	if len(frame) < 3 {
+		return false
+	}
+	var crc uint16
+	for _, b := range frame[:len(frame)-2] {
+		crc ^= uint16(b) << 8
+		for i := 0; i < 8; i++ {
+			if crc&0x8000 != 0 {
+				crc = crc<<1 ^ 0x8005
+			} else {
+				crc <<= 1
+			}
+		}
+	}
+	return crc == binary.BigEndian.Uint16(frame[len(frame)-2:])
+}

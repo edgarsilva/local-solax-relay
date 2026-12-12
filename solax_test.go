@@ -111,6 +111,30 @@ func TestParseTelemetryDeviceInfo(t *testing.T) {
 	}
 }
 
+func TestFrameChecksum(t *testing.T) {
+	cases := []struct {
+		frame string
+		crc   []byte
+	}{{fourPanelFrame, []byte{0xdc, 0xbe}}, {versionFrame, []byte{0xf1, 0xb9}}}
+	for _, c := range cases {
+		b, _ := hex.DecodeString(c.frame)
+		if FrameChecksumOK(b) {
+			t.Errorf("frame with the wrong checksum accepted (%d bytes)", len(b))
+		}
+		copy(b[len(b)-2:], c.crc)
+		if !FrameChecksumOK(b) {
+			t.Errorf("frame with the right checksum rejected (%d bytes)", len(b))
+		}
+		b[10] ^= 0xff
+		if FrameChecksumOK(b) {
+			t.Errorf("changed frame accepted (%d bytes)", len(b))
+		}
+	}
+	if FrameChecksumOK(nil) {
+		t.Error("empty frame accepted")
+	}
+}
+
 func TestParseTelemetryRejectsOthers(t *testing.T) {
 	for name, in := range map[string][]byte{
 		"empty":  nil,

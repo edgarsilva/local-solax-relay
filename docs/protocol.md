@@ -26,7 +26,7 @@ Time reply payload. The date and time fields are local time of the site, `utc` i
 
 ## Live frame `loc/tsp/SN` (168 bytes)
 
-- Bytes 0-1: `24 24`. Bytes 2-3: length, little endian (`0xa8`). The serial number is at bytes 8-22, 37 and 65. The last 2 bytes are a checksum.
+- Bytes 0-1: `24 24`. Bytes 2-3: length, little endian (`0xa8`). The serial number is at bytes 8-22, 37 and 65. The last 2 bytes are a CRC-16 (polynomial 0x8005, initial value 0, no reflection, big endian) of all bytes before them. Checked on all 291 stored frames (59 version frames and 232 live frames) with no failures. The relay does not reject frames with a wrong checksum.
 - Bytes 58-59: rated power in W, little endian (2500 for these units; verified against the SolaXCloud "Rated Power" 2.5 kW). Bytes 60-61: MDSP version as two bytes, shown as `009.00` (tentative: one value seen).
 - From byte 88: 16-bit little-endian words `w0`, `w1`, and so on, up to `w38`. Reading the same bytes as big-endian words from byte 87 gives wrong values.
 
@@ -51,4 +51,4 @@ Inputs without a panel report 0 in all their words. AC power is about 0.97 × th
 
 ## Version frame `loc/tsp/SN` (46 bytes)
 
-Sent after the inverter connects. Bytes 0-1: `24 24`. Bytes 2-3: length, little endian (`0x2e`). The serial number is at bytes 8-22. Bytes 38-43: the communication module version as text (`005.00`; verified against the SolaXCloud "Communication version"). The last 2 bytes are a checksum.
+Sent after the inverter connects. Bytes 0-1: `24 24`. Bytes 2-3: length, little endian (`0x2e`). The serial number is at bytes 8-22. Bytes 38-43: the communication module version as text (`005.00`; verified against the SolaXCloud "Communication version"). The last 2 bytes are a CRC-16 (polynomial 0x8005, initial value 0, no reflection, big endian) of all bytes before them. Checked on all 291 stored frames (59 version frames and 232 live frames) with no failures. The relay does not reject frames with a wrong checksum.
