@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/hex"
+	"math"
 	"testing"
 )
 
@@ -19,8 +20,45 @@ func TestParseTelemetry(t *testing.T) {
 	if !ok {
 		t.Fatal("not parsed")
 	}
-	if got.Serial != "SX0000TEST001A" || got.ACPowerW != 1137 || got.GridV != 234.9 || got.FreqHz != 60.32 {
+	if got.Serial != "SX0000TEST001A" || got.ACPowerW != 1134 || got.GridV != 253.9 || got.ACCurrentA != 4.5 || got.FreqHz != 60.01 {
 		t.Errorf("got %+v", got)
+	}
+	if got.EnergyTodayKWh != 1.2 || got.EnergyTotalKWh != 114.1 {
+		t.Errorf("energy today %v total %v", got.EnergyTodayKWh, got.EnergyTotalKWh)
+	}
+	var today, total float64
+	for _, c := range got.Channels {
+		today += c.EnergyTodayKWh
+		total += c.EnergyTotalKWh
+	}
+	if len(got.Channels) != 4 || math.Abs(today-got.EnergyTodayKWh) > 0.05 || math.Abs(total-got.EnergyTotalKWh) > 0.05 {
+		t.Errorf("channel energy: today %.1f total %.1f of %+v", today, total, got.Channels)
+	}
+}
+
+const twoPanelFrame = "2424a80008010130535830303030544553543030314e000000000000000116850002023200535830303030544553543030314e00000000000000c4090900010001535830303030544553543030314e0000000000000001014c00a509070090006a17990100000000870112000000000015004d000000000055000200620200002c002b002b000f0000000000600016000000000016003301000000000000000000002f010000e26e"
+
+func TestParseTelemetryMatchesCloudScreen(t *testing.T) {
+	b, err := hex.DecodeString(twoPanelFrame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok := ParseTelemetry(b)
+	if !ok {
+		t.Fatal("not parsed")
+	}
+	if got.GridV != 246.9 || got.ACCurrentA != 0.7 || got.ACPowerW != 144 || got.EnergyTodayKWh != 4.4 || got.EnergyTotalKWh != 61 {
+		t.Errorf("got %+v", got)
+	}
+	if len(got.Channels) != 2 {
+		t.Fatalf("channels: %+v", got.Channels)
+	}
+	one, four := got.Channels[0], got.Channels[1]
+	if one.N != 1 || one.VoltageV != 40.9 || one.CurrentA != 1.8 || one.PowerW != 77 {
+		t.Errorf("input 1: %+v", one)
+	}
+	if four.N != 4 || four.VoltageV != 39.1 || four.CurrentA != 2.1 || four.PowerW != 85 {
+		t.Errorf("input 4: %+v", four)
 	}
 }
 
@@ -34,39 +72,5 @@ func TestParseTelemetryRejectsOthers(t *testing.T) {
 		if _, ok := ParseTelemetry(in); ok {
 			t.Errorf("%s accepted", name)
 		}
-	}
-}
-
-func TestParseChannels(t *testing.T) {
-	b, _ := hex.DecodeString(sampleFrame)
-	got, ok := ParseTelemetry(b)
-	if !ok || len(got.Channels) != 4 {
-		t.Fatalf("channels: %+v", got.Channels)
-	}
-	c := got.Channels[0]
-	if c.VoltageV == nil || *c.VoltageV != 41.6 || c.CurrentA == nil || *c.CurrentA != 7 || c.PowerW == nil || *c.PowerW != 291.2 {
-		t.Errorf("channel 1: %+v", c)
-	}
-	last := got.Channels[3]
-	if last.VoltageV == nil || *last.VoltageV != 34.1 || last.CurrentA != nil || last.PowerW != nil {
-		t.Errorf("channel 4: %+v", last)
-	}
-	var sum float64
-	for _, c := range got.Channels {
-		sum += c.EnergyTodayKWh
-	}
-	if sum != got.EnergyTodayKWh {
-		t.Errorf("channel energy %.1f, total %.1f", sum, got.EnergyTodayKWh)
-	}
-}
-
-func TestParseChannelsTwoPanelLayout(t *testing.T) {
-	w := make([]int, 40)
-	w[6], w[9] = unusedInput, 380
-	w[27], w[30] = 30, 20
-	w[31], w[37] = 500, 460
-	ch := parseChannels(w)
-	if ch[0].VoltageV != nil || ch[3].VoltageV != nil || ch[3].EnergyTodayKWh != 2 || ch[3].EnergyTotalKWh != 46 {
-		t.Errorf("%+v", ch)
 	}
 }

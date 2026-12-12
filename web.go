@@ -79,7 +79,6 @@ func NewWeb(store *Store, names map[string]string, loc *time.Location, ctl Cloud
 		"mode":   modeLabel,
 		"fresh":  func(t Telemetry) bool { return t.AgeSec <= freshSeconds },
 		"f1":     func(v float64) string { return fmt.Sprintf("%.1f", v) },
-		"deref":  func(v *float64) float64 { return *v },
 		"f2":     func(v float64) string { return fmt.Sprintf("%.2f", v) },
 		"kw":     func(n int) string { return fmt.Sprintf("%.2f", float64(n)/1000) },
 		"modecl": modeClass,

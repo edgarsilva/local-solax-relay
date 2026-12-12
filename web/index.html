@@ -406,26 +406,26 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
       <tbody>
       {{range .Inverter.Channels}}<tr>
         <td>{{.N}}</td>
-        <td>{{if .VoltageV}}{{f1 (deref .VoltageV)}} V{{else}}–{{end}}</td>
-        <td>{{if .CurrentA}}{{f1 (deref .CurrentA)}} A{{else}}–{{end}}</td>
-        <td>{{if .PowerW}}{{printf "%.0f" (deref .PowerW)}} W{{else}}–{{end}}</td>
+        <td>{{f1 .VoltageV}} V</td>
+        <td>{{f1 .CurrentA}} A</td>
+        <td>{{printf "%.0f" .PowerW}} W</td>
         <td>{{f1 .EnergyTodayKWh}} kWh</td>
         <td>{{f1 .EnergyTotalKWh}} kWh</td>
       </tr>{{end}}
       </tbody>
     </table>
-    <p class="cap">Power is voltage times current. A dash means the inverter does not report that value, or the value is not decoded yet.</p>
+    <p class="cap">Inputs without a panel are not listed.</p>
   </div>
   <div class="sec">
     <h4>Grid and device</h4>
     <div class="kv">
       <div><span>AC power</span><b>{{.Inverter.ACPowerW}} W</b></div>
-      <div><span>Grid</span><b>{{f1 .Inverter.GridV}} V · {{f2 .Inverter.FreqHz}} Hz</b></div>
+      <div><span>Grid</span><b>{{f1 .Inverter.GridV}} V · {{f1 .Inverter.ACCurrentA}} A · {{f2 .Inverter.FreqHz}} Hz</b></div>
+      <div><span>Energy total</span><b>{{f1 .Inverter.EnergyTotalKWh}} kWh</b></div>
       <div><span>Energy today</span><b>{{f1 .Inverter.EnergyTodayKWh}} kWh</b></div>
       <div><span>Temperature</span><b>{{index .Inverter.TempC 0}} / {{index .Inverter.TempC 1}} °C</b></div>
     </div>
-    <p class="cap">The inverter reports AC power in steps of about 256 W.</p>
-  </div>
+      </div>
 </div>
 {{end}}
 

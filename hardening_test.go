@@ -259,7 +259,7 @@ func TestInverterDetailPage(t *testing.T) {
 		return rec.Code, rec.Body.String()
 	}
 	code, body := get("/inverter/192.0.2.101", false)
-	if code != 200 || !strings.Contains(body, "41.6 V") || !strings.Contains(body, "291 W") || !strings.Contains(body, "Roof-East") {
+	if code != 200 || !strings.Contains(body, "41.6 V") || !strings.Contains(body, "294 W") || !strings.Contains(body, "Roof-East") {
 		t.Errorf("detail: %d %s", code, body)
 	}
 	if code, _ := get("/inverter/192.0.2.250", false); code != 404 {
