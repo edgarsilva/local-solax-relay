@@ -62,6 +62,31 @@ func TestParseTelemetryMatchesCloudScreen(t *testing.T) {
 	}
 }
 
+const fourPanelFrame = "2424a80008010130535830303030544553543030314a000000000000000116850002023200535830303030544553543030314a00000000000000c4090900010001535830303030544553543030314a0000000000000001014c00f0093f004c066e17920197019601a401760070006e004100de01cb01c20114010200c60400005d00330033000f000000000060001a00180017001400680100004e0100002b010000e5000000d86f"
+
+func TestParseTelemetryFourInputsMatchCloudScreen(t *testing.T) {
+	b, err := hex.DecodeString(fourPanelFrame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok := ParseTelemetry(b)
+	if !ok {
+		t.Fatal("not parsed")
+	}
+	if got.GridV != 254.4 || got.ACCurrentA != 6.3 || got.ACPowerW != 1612 || got.EnergyTodayKWh != 9.3 || got.EnergyTotalKWh != 122.2 {
+		t.Errorf("got %+v", got)
+	}
+	want := [][3]float64{{40.2, 11.8, 478}, {40.7, 11.2, 459}, {40.6, 11, 450}, {42, 6.5, 276}}
+	if len(got.Channels) != 4 {
+		t.Fatalf("channels: %+v", got.Channels)
+	}
+	for i, c := range got.Channels {
+		if c.N != i+1 || c.VoltageV != want[i][0] || c.CurrentA != want[i][1] || c.PowerW != want[i][2] {
+			t.Errorf("input %d: %+v", i+1, c)
+		}
+	}
+}
+
 func TestParseTelemetryRejectsOthers(t *testing.T) {
 	for name, in := range map[string][]byte{
 		"empty":  nil,

@@ -35,14 +35,15 @@ Time reply payload. The date and time fields are local time of the site, `utc` i
 | w2 | AC current, ×0.1 A | verified against the SolaXCloud screen |
 | w3 | AC power, W | verified against the SolaXCloud screen |
 | w4 | grid frequency, ×0.01 Hz | plausible (about 60 Hz) |
-| w5-w8 | DC voltage of inputs 1-4, ×0.1 V | verified against the SolaXCloud screen (inputs 1 and 4) |
-| w9-w12 | DC current of inputs 1-4, ×0.1 A | verified against the SolaXCloud screen (inputs 1 and 4) |
-| w13-w16 | DC power of inputs 1-4, W (about voltage × current) | verified against the SolaXCloud screen (inputs 1 and 4) |
+| w5-w8 | DC voltage of inputs 1-4, ×0.1 V | verified against the SolaXCloud screen (all four inputs) |
+| w9-w12 | DC current of inputs 1-4, ×0.1 A | verified against the SolaXCloud screen (all four inputs) |
+| w13-w16 | DC power of inputs 1-4, W (about voltage × current) | verified against the SolaXCloud screen (all four inputs) |
 | w18, w19 | lifetime energy, ×0.1 kWh, 32 bits (`w18` low, `w19` high) | verified against the SolaXCloud "Total Produced" |
 | w20 | energy today, ×0.1 kWh | verified against the SolaXCloud "Daily Produced" |
 | w21, w22 | temperature, °C | plausible |
 | w27-w30 | energy today per input, ×0.1 kWh (sum equals w20) | verified |
 | w31, w33, w35, w37 | lifetime energy per input, ×0.1 kWh, each a 32-bit value (sum equals w18-w19) | verified |
-| w0, w17, w23, w26 | constants or flags | not decoded |
+| w17 | 2 while the cloud shows "NormalMode" | tentative: run mode |
+| w0, w23, w26 | constants or flags | not decoded |
 
 Inputs without a panel report 0 in all their words. AC power is about 0.97 × the sum of the DC input powers.
