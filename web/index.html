@@ -120,6 +120,8 @@ details.fold > summary::-webkit-details-marker { display:none; }
 details.fold > summary h2::after { content:"Show"; margin-left:14px; font-family:var(--font-mono); font-size:12px; font-weight:500; color:var(--accent); }
 details.fold[open] > summary h2::after { content:"Hide"; }
 details.fold .scroll { margin-top:14px; overflow-x:auto; }
+details.fold .fold-tabs { margin-top:14px; }
+details.fold .rows { margin-top:14px; }
 table.conn { width:100%; border-collapse:collapse; font-size:13px; }
 table.conn th { text-align:left; font-family:var(--font-mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); padding:10px 14px; background:var(--surface-2); white-space:nowrap; }
 table.conn td { padding:10px 14px; border-top:1px solid var(--line); white-space:nowrap; font-variant-numeric:tabular-nums; }
@@ -172,10 +174,24 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
   var live = document.getElementById("live");
   var dlg = document.getElementById("dlg"), content = document.getElementById("dlg-content");
   var radios = document.querySelectorAll('input[name="rf"]'), timer = null;
+  function foldKey(el) { return "fold:" + el.id; }
+  function applyFolds() {
+    document.querySelectorAll("details.fold[id]").forEach(function (el) {
+      var v = null;
+      try { v = localStorage.getItem(foldKey(el)); } catch (e) {}
+      if (v === "closed") el.open = false;
+    });
+  }
+  document.addEventListener("toggle", function (e) {
+    var el = e.target;
+    if (!el.matches || !el.matches("details.fold[id]")) return;
+    try { localStorage.setItem(foldKey(el), el.open ? "open" : "closed"); } catch (err) {}
+  }, true);
+  applyFolds();
   function refresh() {
     if (dlg.open || document.hidden) return;
     fetch(withPrivacy(live.dataset.src)).then(function (r) { return r.ok ? r.text() : null; })
-      .then(function (t) { if (t !== null && !dlg.open) live.innerHTML = t; }).catch(function () {});
+      .then(function (t) { if (t !== null && !dlg.open) { live.innerHTML = t; applyFolds(); } }).catch(function () {});
   }
   function arm(sec) {
     clearInterval(timer);
@@ -340,16 +356,14 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
 </figure>
 
 <section class="block">
-  <div class="sechead">
-    <h2 class="t">{{if .ConnID}}Frames of connection {{.ConnID}}{{else}}Messages{{end}}</h2>
-    <span class="cap">{{if .ConnID}}latest 60 frames of this connection{{else}}latest 20 of the last 24 hours{{end}}</span>
-    <div class="tabs">
-      {{if .ConnID}}<a class="tab" href="/">All connections</a>
-      {{else}}
-      <a class="tab" href="/?f=messages"{{if eq .Filter "messages"}} aria-current="page"{{end}}>Messages</a>
-      <a class="tab" href="/?f=all"{{if eq .Filter "all"}} aria-current="page"{{end}}>All frames</a>
-      {{end}}
-    </div>
+<details class="fold" id="fold-messages" open>
+  <summary><h2 class="t">{{if .ConnID}}Frames of connection {{.ConnID}}{{else}}Messages{{end}}</h2><span class="cap">{{if .ConnID}}latest 60 frames of this connection{{else}}latest 20 of the last 24 hours{{end}}</span></summary>
+  <div class="tabs fold-tabs">
+    {{if .ConnID}}<a class="tab" href="/">All connections</a>
+    {{else}}
+    <a class="tab" href="/?f=messages"{{if eq .Filter "messages"}} aria-current="page"{{end}}>Messages</a>
+    <a class="tab" href="/?f=all"{{if eq .Filter "all"}} aria-current="page"{{end}}>All frames</a>
+    {{end}}
   </div>
   <div class="rows">
     {{range .Frames}}
@@ -364,9 +378,11 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
     </div>
     {{else}}<div class="empty">No frames yet.</div>{{end}}
   </div>
+</details>
 </section>
 
-<details class="fold">
+<section class="block">
+<details class="fold" id="fold-connections" open>
   <summary><h2 class="t">Connections</h2><span class="cap">latest 20 of the last 24 hours · {{.Stats.Conns}} stored in total, {{.Stats.Frames}} frames</span></summary>
   <div class="box scroll">
     <table class="conn">
@@ -388,6 +404,7 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
     </table>
   </div>
 </details>
+</section>
 {{end}}
 
 {{define "channels"}}
@@ -586,6 +603,8 @@ details.fold > summary::-webkit-details-marker { display:none; }
 details.fold > summary h2::after { content:"Show"; margin-left:14px; font-family:var(--font-mono); font-size:12px; font-weight:500; color:var(--accent); }
 details.fold[open] > summary h2::after { content:"Hide"; }
 details.fold .scroll { margin-top:14px; overflow-x:auto; }
+details.fold .fold-tabs { margin-top:14px; }
+details.fold .rows { margin-top:14px; }
 table.conn { width:100%; border-collapse:collapse; font-size:13px; }
 table.conn th { text-align:left; font-family:var(--font-mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); padding:10px 14px; background:var(--surface-2); white-space:nowrap; }
 table.conn td { padding:10px 14px; border-top:1px solid var(--line); white-space:nowrap; font-variant-numeric:tabular-nums; }
