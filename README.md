@@ -1,16 +1,12 @@
+![Local SolaX Relay](docs/social-preview.png)
+
 # Local SolaX Relay
 
 Read the live data of your own SolaX micro-inverters on your own network, and decide whether the SolaX cloud may see it.
 
 SolaX X1-Micro inverters send their data to `mqtt001.solaxcloud.com` over MQTT and TLS. They offer no local interface. This relay sits between the inverters and the cloud:
 
-```
-inverter ──DNS──► your DNS server (name -> relay address)
-inverter ──MQTT/TLS──► solax-relay ──MQTT/TLS──► SolaX cloud      (forward mode)
-inverter ──MQTT/TLS──► solax-relay                                 (local mode, cloud cut)
-                           │
-                           └─► SQLite ─► dashboard + JSON API
-```
+![How the data travels: inverters, your DNS server, solax-relay, the SolaX cloud, SQLite and the dashboard](docs/diagram.png)
 
 - **Forward mode:** the relay decrypts the connection, stores every message, and forwards it to the cloud. The cloud keeps working as before.
 - **Local mode:** the relay answers the inverter itself, the way the cloud does. Nothing goes to SolaX. The inverter keeps working and keeps sending data every 5 minutes.
