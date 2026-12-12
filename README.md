@@ -64,7 +64,7 @@ The DNS rewrite decides which devices use the relay. An inverter without the rew
 
 ## Set up with an AI agent
 
-Give your coding agent `AGENTS.md`. It lists the steps, what the agent must ask you first, and the evidence to collect.
+Give your coding agent `docs/agent-setup.md`. It lists the steps, what the agent must ask you first, and the evidence to collect.
 
 ## Cutting the cloud
 
