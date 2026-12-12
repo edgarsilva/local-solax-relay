@@ -1,0 +1,9 @@
+.git
+*.db
+*.db-*
+*.pem
+*.pin
+web-auth
+local-solax-relay
+solax-relay
+docs

@@ -157,6 +157,17 @@ Use `value_json.energy_today_kwh` for the energy of the day (`device_class: ener
 
 Until then, poll the JSON API as shown above.
 
+## Run it with Docker
+
+The image is small (about 17 MB), runs as a non-root user and keeps the database and certificates in the `/data` volume.
+
+```sh
+echo "admin:$(openssl rand -hex 16)" > web-auth
+docker compose up -d --build
+```
+
+Edit `compose.yaml` first: set `-tz` and the `-names` pairs (inverter address and label). The dashboard is on port 8080 and needs the login in `web-auth`. The inverters connect to port 8883, so point your DNS rewrite at the Docker host. Rootless Docker and Podman can hide the inverter addresses, and then names and the cloud switch do not match. Check the source addresses in the dashboard.
+
 ## Run it as a service
 
 `deploy/solax-relay.service` is a hardened systemd unit. It reads extra flags from `/etc/default/solax-relay`:
