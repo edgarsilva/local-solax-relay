@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"math"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -15,8 +16,15 @@ const maxStoredFrame = 64 * 1024
 // Store persists connections and frames in SQLite. Writes use one connection;
 // reads use a separate pool so the dashboard never blocks forwarding.
 type Store struct {
-	db  *sql.DB
-	rdb *sql.DB
+	db     *sql.DB
+	rdb    *sql.DB
+	onLive atomic.Pointer[func()]
+}
+
+// OnLiveFrame sets a function called after every live telemetry frame is
+// stored. It must return quickly.
+func (s *Store) OnLiveFrame(fn func()) {
+	s.onLive.Store(&fn)
 }
 
 // Connection states.
@@ -240,6 +248,11 @@ func (s *Store) AddFrameAt(connID int64, dir string, f Frame, at time.Time) erro
 	}
 	_, err := s.db.Exec(`INSERT INTO frames(conn_id, ts_ms, dir, size, summary, data, topic, payload_len) VALUES(?,?,?,?,?,?,?,?)`,
 		connID, ms(at), dir, size, f.Summary, data, f.Topic, plen)
+	if err == nil && dir == "up" && plen == telemetryLen && strings.HasPrefix(f.Topic, "loc/tsp/") {
+		if fn := s.onLive.Load(); fn != nil {
+			(*fn)()
+		}
+	}
 	return err
 }
 

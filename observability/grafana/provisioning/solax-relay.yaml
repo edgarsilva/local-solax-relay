@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+  - name: SolaX Relay
+    type: file
+    folder: SolaX Relay
+    folderUid: solax-relay
+    options:
+      path: /otel-lgtm/solax-dashboards

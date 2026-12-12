@@ -47,6 +47,7 @@ type Web struct {
 	loc   *time.Location
 	tpl   *template.Template
 	ctl   CloudControl
+	mux   http.Handler
 
 	mu       sync.Mutex
 	serials  []string
@@ -65,7 +66,7 @@ type CloudControl interface {
 
 // NewWeb builds the dashboard handler. names maps source addresses to labels.
 // ctl may be nil, which hides the cloud switch.
-func NewWeb(store *Store, names map[string]string, loc *time.Location, ctl CloudControl) (http.Handler, error) {
+func NewWeb(store *Store, names map[string]string, loc *time.Location, ctl CloudControl) (*Web, error) {
 	if loc == nil {
 		loc = time.UTC
 	}
@@ -107,7 +108,13 @@ func NewWeb(store *Store, names map[string]string, loc *time.Location, ctl Cloud
 	fonts, _ := fs.Sub(webFS, "web/fonts")
 	mux.Handle("GET /fonts/", http.StripPrefix("/fonts/", w.cached(http.FileServerFS(fonts))))
 	mux.HandleFunc("POST /api/inverters/{ip}/cloud-cut", w.cloudCut)
-	return mux, nil
+	w.mux = mux
+	return w, nil
+}
+
+// ServeHTTP serves the dashboard and the API.
+func (w *Web) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
+	w.mux.ServeHTTP(rw, r)
 }
 
 func (w *Web) private(r *http.Request) bool {

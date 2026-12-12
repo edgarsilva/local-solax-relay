@@ -162,9 +162,23 @@ func main() {
 		}
 	}()
 
-	handler, err := NewWeb(store, parseNames(*names), loc, relay)
+	web, err := NewWeb(store, parseNames(*names), loc, relay)
 	if err != nil {
 		log.Fatalf("web: %v", err)
+	}
+	var handler http.Handler = web
+	if OTLPEnabled() {
+		exporter, err := StartOTLP(ctx, web.MetricPoints)
+		if err != nil {
+			log.Fatalf("otlp: %v", err)
+		}
+		store.OnLiveFrame(exporter.FrameStored)
+		defer func() {
+			flush, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			exporter.Shutdown(flush)
+		}()
+		log.Print("exporting metrics over OTLP after every live frame")
 	}
 	if *webAuth == "" && !loopbackAddr(*webAddr) {
 		log.Fatalf("web: %s is not a loopback address; set -web-auth-file or listen on 127.0.0.1", *webAddr)

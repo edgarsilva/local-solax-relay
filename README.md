@@ -182,6 +182,23 @@ scrape_configs:
       - targets: ["relay-host:8080"]
 ```
 
+### Push to an OpenTelemetry collector (Grafana LGTM)
+
+The relay can also push its metrics by itself, with OTLP over HTTP. It exports right after each live frame is stored (the inverters report every 5 minutes, and the three frames of a round arrive within seconds, so you get one export per round) and once every 5 minutes as a heartbeat. The export is off until you set the standard OpenTelemetry variables:
+
+| Variable | Meaning |
+|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | collector address, for example `http://lgtm:4318`. Setting it turns the export on |
+| `OTEL_EXPORTER_OTLP_HEADERS` | optional headers, for example `Authorization=Basic <base64 of user:password>` |
+| `OTEL_SERVICE_NAME` | optional, default `solax-relay`. It becomes the `job` label |
+| `OTEL_METRIC_EXPORT_INTERVAL` | optional heartbeat in milliseconds, default 300000 |
+
+With systemd, put the variables in `/etc/default/solax-relay` and run `chmod 600 /etc/default/solax-relay` if it holds a password in a header. With Docker, add them under `environment:` in `compose.yaml`. The metric names are the same as on `/metrics`. A slow or unreachable collector never blocks the inverters: the relay logs the error and tries again at the next frame.
+
+### Grafana dashboard
+
+`observability/grafana/dashboards/solax_relay.json` is a ready dashboard: total power, energy today and lifetime, power by inverter and by panel input, grid voltage, frequency and current, panel voltage and current, temperature, and the health of the relay. It reads a Prometheus data source with the uid `prometheus`, which is the default in `grafana/otel-lgtm`. Import it in Grafana under Dashboards, New, Import. For a stack you start yourself, `observability/grafana/provisioning/solax-relay.yaml` loads it from a mounted folder.
+
 ## Coming soon
 
 - **MQTT publishing with Home Assistant discovery.** The relay will publish every live frame to your own MQTT broker, so Home Assistant receives the values locally without polling.
@@ -192,7 +209,7 @@ Until then, poll the JSON API as shown above.
 
 ## Run it with Docker
 
-The image is small (about 17 MB), runs as a non-root user and keeps the database and certificates in the `/data` volume.
+The image is small (about 23 MB), runs as a non-root user and keeps the database and certificates in the `/data` volume.
 
 ```sh
 echo "admin:$(openssl rand -hex 16)" > web-auth

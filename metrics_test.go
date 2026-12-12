@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestMetrics(t *testing.T) {
@@ -49,9 +50,28 @@ func TestMetrics(t *testing.T) {
 	}
 }
 
+func TestMetricsEnergyTodayResetsAtMidnight(t *testing.T) {
+	midnight := time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
+	list := []Telemetry{
+		{Serial: "SX0000TEST001A", Time: midnight.Add(-3 * time.Hour), AgeSec: 100, EnergyTodayKWh: 9.5, EnergyTotalKWh: 50, Channels: []Channel{{N: 1, EnergyTodayKWh: 4}}},
+		{Serial: "SX0000TEST001B", Time: midnight.Add(time.Hour), AgeSec: 100, EnergyTodayKWh: 1.5},
+	}
+	out := string(renderMetrics(collectMetrics(list, Stats{}, midnight)))
+	for _, want := range []string{
+		`solax_energy_today_kwh{serial="SX0000TEST001A",name=""} 0`,
+		`solax_input_energy_today_kwh{serial="SX0000TEST001A",name="",input="1"} 0`,
+		`solax_energy_today_kwh{serial="SX0000TEST001B",name=""} 1.5`,
+		`solax_energy_produced_kwh_total{serial="SX0000TEST001A",name=""} 50`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in\n%s", want, out)
+		}
+	}
+}
+
 func TestMetricsOmitsStaleLiveValues(t *testing.T) {
 	list := []Telemetry{{Serial: "SX0000TEST001A", AgeSec: freshSeconds + 1, ACPowerW: 500, EnergyTodayKWh: 3, Channels: []Channel{{N: 1, PowerW: 250}}}}
-	out := string(renderMetrics(list, Stats{}))
+	out := string(renderMetrics(collectMetrics(list, Stats{}, time.Time{})))
 	if strings.Contains(out, "solax_ac_power_watts") || strings.Contains(out, "solax_input_power_watts") {
 		t.Error("stale live values exported")
 	}
