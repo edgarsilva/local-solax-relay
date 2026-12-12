@@ -183,7 +183,7 @@ echo 'SOLAX_RELAY_FLAGS="-web :8080 -web-auth-file /etc/solax-relay/web-auth -tz
 systemctl daemon-reload && systemctl enable --now solax-relay
 ```
 
-`scripts/deploy.sh <ssh-host>` builds, copies and restarts the service. It needs root ssh access to the host. A restart drops the inverters for a few seconds. They reconnect by themselves.
+After the first setup, `make deploy HOST=root@relay` (or `scripts/deploy.sh <ssh-host>`) updates the service. It builds the binary here, copies it to `/usr/local/bin/solax-relay` on the host, installs the unit file, restarts the service and prints `active`. It needs root ssh access to a Linux host with systemd. It does not create the `solax` user, the login file or `/etc/default/solax-relay`, so do the setup above once first. A restart drops the inverters for a few seconds. They reconnect by themselves. With Docker you do not need this: run `make up` on the host.
 
 ## Security notes
 

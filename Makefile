@@ -49,7 +49,7 @@ test-race: ## Run all tests and look for data races
 	go test -race -count=1 ./...
 
 ##@ Deploy
-deploy: ## Build, copy and restart on a host: make deploy HOST=root@relay
+deploy: ## Update the systemd service on a host: make deploy HOST=root@relay
 	@test -n "$(HOST)" || { echo "❌ usage: make deploy HOST=<ssh-host>"; exit 1; }
 	scripts/deploy.sh $(HOST)
 
