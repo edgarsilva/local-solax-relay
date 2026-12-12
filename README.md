@@ -123,7 +123,7 @@ curl -u user:password http://relay:8080/api/inverters
 
 | Route | Returns |
 |---|---|
-| `GET /api/inverters` | total power, energy today, and per inverter: `ac_power_w`, `grid_voltage_v`, `frequency_hz`, `energy_today_kwh`, `temperature_c`, `ac_current_a`, `energy_total_kwh`, `channels` (per panel input: `voltage_v`, `current_a`, `power_w`, `energy_today_kwh`, `energy_total_kwh`), `mode`, `cloud_cut`, `age_s` and the raw `words` |
+| `GET /api/inverters` | total power, energy today, and per inverter: `ac_power_w`, `grid_voltage_v`, `frequency_hz`, `energy_today_kwh`, `temperature_c`, `ac_current_a`, `energy_total_kwh`, `rated_power_w`, `mdsp_version`, `communication_version`, `channels` (per panel input: `voltage_v`, `current_a`, `power_w`, `energy_today_kwh`, `energy_total_kwh`), `mode`, `cloud_cut`, `age_s` and the raw `words` |
 | `GET /api/series?days=n` | stored live points (time, serial, power, energy, temperature); `days` is 1 to 31 |
 | `GET /api/frames?publish=1&limit=<n>&after=<id>&conn=<id>` | MQTT messages with topic and payload (hex, text, JSON). `limit` is 1 to 200 (default 100). Newest first; with `after`, oldest first |
 | `POST /api/inverters/<ip>/cloud-cut` | body `{"cut": true}` or `{"cut": false}`; content type must be `application/json` |

@@ -135,6 +135,9 @@ func OpenStore(path string) (*Store, error) {
 	if _, err := db.Exec(`UPDATE frames SET payload_len = length(payload) WHERE payload_len = 0 AND topic <> '' AND payload IS NOT NULL`); err != nil {
 		return closeOnErr(err)
 	}
+	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS frames_version ON frames(topic, id) WHERE dir = 'up' AND payload_len = 46`); err != nil {
+		return closeOnErr(err)
+	}
 	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS frames_tsp ON frames(topic, id) WHERE dir = 'up' AND payload_len = 168`); err != nil {
 		return closeOnErr(err)
 	}
@@ -426,6 +429,10 @@ func (s *Store) LatestTelemetry() ([]Telemetry, error) {
 		return nil, err
 	}
 	defer rows.Close()
+	versions, err := s.latestVersions()
+	if err != nil {
+		return nil, err
+	}
 	var out []Telemetry
 	for rows.Next() {
 		f, err := scanFrame(rows)
@@ -436,6 +443,7 @@ func (s *Store) LatestTelemetry() ([]Telemetry, error) {
 		if !ok {
 			continue
 		}
+		t.CommVersion = versions[t.Serial]
 		t.Time = f.Time
 		t.AgeSec = int(time.Since(f.Time).Seconds())
 		t.SourceIP = f.Src
@@ -589,6 +597,26 @@ func (s *Store) Serials() ([]string, error) {
 			return nil, err
 		}
 		out = append(out, t[strings.LastIndex(t, "/")+1:])
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) latestVersions() (map[string]string, error) {
+	rows, err := s.rdb.Query(frameSelect + `WHERE f.id IN (SELECT MAX(id) FROM frames
+		WHERE topic >= 'loc/tsp/' AND topic < 'loc/tsp0' AND dir = 'up' AND payload_len = 46 GROUP BY topic)`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		f, err := scanFrame(rows)
+		if err != nil {
+			return nil, err
+		}
+		if serial, v, ok := ParseVersionFrame(f.Payload); ok {
+			out[serial] = v
+		}
 	}
 	return out, rows.Err()
 }

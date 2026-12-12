@@ -87,6 +87,30 @@ func TestParseTelemetryFourInputsMatchCloudScreen(t *testing.T) {
 	}
 }
 
+const versionFrame = "24242e000801021653583030303054455354303031410000000000000001160b0001020700163030352e3030d9c9"
+
+func TestParseVersionFrame(t *testing.T) {
+	b, err := hex.DecodeString(versionFrame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serial, v, ok := ParseVersionFrame(b)
+	if !ok || serial != "SX0000TEST001A" || v != "005.00" {
+		t.Errorf("got %q %q %v", serial, v, ok)
+	}
+	if _, _, ok := ParseVersionFrame(b[:45]); ok {
+		t.Error("short frame accepted")
+	}
+}
+
+func TestParseTelemetryDeviceInfo(t *testing.T) {
+	b, _ := hex.DecodeString(fourPanelFrame)
+	got, ok := ParseTelemetry(b)
+	if !ok || got.RatedPowerW != 2500 || got.MDSPVersion != "009.00" {
+		t.Errorf("got %d %q", got.RatedPowerW, got.MDSPVersion)
+	}
+}
+
 func TestParseTelemetryRejectsOthers(t *testing.T) {
 	for name, in := range map[string][]byte{
 		"empty":  nil,

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"strings"
 	"time"
 )
@@ -11,6 +12,11 @@ const (
 	telemetryTopicPrefix = "loc/tsp/"
 	telemetryLen         = 168
 	telemetryDataStart   = 88
+	headerRatedPower     = 58
+	headerMDSP           = 60
+	versionLen           = 46
+	versionStart         = 38
+	versionEnd           = 44
 )
 
 // Telemetry is the decoded live data frame of one micro-inverter.
@@ -27,6 +33,9 @@ type Telemetry struct {
 	EnergyTodayKWh float64   `json:"energy_today_kwh"`
 	EnergyTotalKWh float64   `json:"energy_total_kwh"`
 	TempC          []int     `json:"temperature_c"`
+	RatedPowerW    int       `json:"rated_power_w"`
+	MDSPVersion    string    `json:"mdsp_version"`
+	CommVersion    string    `json:"communication_version,omitempty"`
 	Channels       []Channel `json:"channels"`
 	Words          []int     `json:"words"`
 	SourceIP       string    `json:"source"`
@@ -107,5 +116,20 @@ func ParseTelemetry(payload []byte) (Telemetry, bool) {
 	t.EnergyTotalKWh = float64(w[wTotalLow]+w[wTotalHigh]<<16) / 10
 	t.EnergyTodayKWh = float64(w[wEnergyToday]) / 10
 	t.TempC = []int{w[wTemp], w[wTemp+1]}
+	t.RatedPowerW = int(binary.LittleEndian.Uint16(payload[headerRatedPower:]))
+	t.MDSPVersion = fmt.Sprintf("%03d.%02d", payload[headerMDSP], payload[headerMDSP+1])
 	return t, true
+}
+
+// ParseVersionFrame decodes the 46-byte loc/tsp frame an inverter sends after it
+// connects. It returns the serial number and the communication module version.
+func ParseVersionFrame(payload []byte) (serial, version string, ok bool) {
+	if len(payload) != versionLen || !bytes.HasPrefix(payload, []byte{0x24, 0x24}) {
+		return "", "", false
+	}
+	if int(binary.LittleEndian.Uint16(payload[2:4])) != versionLen {
+		return "", "", false
+	}
+	serial = strings.TrimRight(string(payload[8:22]), "\x00")
+	return serial, string(payload[versionStart:versionEnd]), true
 }

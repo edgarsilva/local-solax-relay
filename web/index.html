@@ -422,6 +422,9 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
       <div><span>AC power</span><b>{{.Inverter.ACPowerW}} W</b></div>
       <div><span>Grid</span><b>{{f1 .Inverter.GridV}} V · {{f1 .Inverter.ACCurrentA}} A · {{f2 .Inverter.FreqHz}} Hz</b></div>
       <div><span>Energy total</span><b>{{f1 .Inverter.EnergyTotalKWh}} kWh</b></div>
+      <div><span>Rated power</span><b>{{kw .Inverter.RatedPowerW}} kW</b></div>
+      <div><span>MDSP version</span><b>{{.Inverter.MDSPVersion}}</b></div>
+      {{if .Inverter.CommVersion}}<div><span>Communication version</span><b>{{.Inverter.CommVersion}}</b></div>{{end}}
       <div><span>Energy today</span><b>{{f1 .Inverter.EnergyTodayKWh}} kWh</b></div>
       <div><span>Temperature</span><b>{{index .Inverter.TempC 0}} / {{index .Inverter.TempC 1}} °C</b></div>
     </div>
