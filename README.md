@@ -125,6 +125,27 @@ curl -u user:password http://relay:8080/api/inverters
 | `GET /api/frames?publish=1&limit=<n>&after=<id>&conn=<id>` | MQTT messages with topic and payload (hex, text, JSON). `limit` is 1 to 200 (default 100). Newest first; with `after`, oldest first |
 | `POST /api/inverters/<ip>/cloud-cut` | body `{"cut": true}` or `{"cut": false}`; content type must be `application/json` |
 
+## Home Assistant
+
+The relay has no Home Assistant integration yet. You can read it with a REST sensor in `configuration.yaml`:
+
+```yaml
+sensor:
+  - platform: rest
+    name: Solar power
+    resource: http://relay-host:8080/api/inverters
+    authentication: basic
+    username: admin
+    password: !secret solax_relay_password
+    value_template: "{{ value_json.total_ac_power_w }}"
+    unit_of_measurement: W
+    device_class: power
+    state_class: measurement
+    scan_interval: 300
+```
+
+Use `value_json.energy_today_kwh` for the energy of the day (`device_class: energy`, `unit_of_measurement: kWh`, `state_class: total_increasing`). The inverters send new values every 5 minutes, so a shorter `scan_interval` adds nothing.
+
 ## Run it as a service
 
 `deploy/solax-relay.service` is a hardened systemd unit. It reads extra flags from `/etc/default/solax-relay`:
