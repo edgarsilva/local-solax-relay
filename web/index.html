@@ -42,7 +42,11 @@ h1 em { color:var(--accent); font-style:italic; }
 .seg span { display:inline-block; font-family:var(--font-mono); font-size:12px; padding:4px 12px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--muted); }
 .seg input:checked + span { background:var(--accent-soft); color:var(--accent); border-color:var(--accent-soft); }
 .seg input:focus-visible + span { outline:2px solid var(--accent); outline-offset:3px; }
-.card .cut { display:flex; align-items:center; gap:8px; border-top:1px solid var(--line); padding-top:10px; font-size:13px; color:var(--muted); }
+.card .foot { display:flex; align-items:center; justify-content:space-between; gap:8px; border-top:1px solid var(--line); padding-top:10px; }
+.card .cut { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); }
+table.ch { width:100%; border-collapse:collapse; font-family:"JetBrains Mono",monospace; font-size:13px; }
+table.ch th { text-align:left; font-weight:400; color:var(--muted); padding:6px 8px; border-bottom:1px solid var(--line); }
+table.ch td { padding:8px; border-bottom:1px solid var(--line); }
 .card .cut input { accent-color:var(--good); width:16px; height:16px; }
 
 h2.t { font-size:1.3rem; font-weight:700; letter-spacing:-.01em; }
@@ -170,7 +174,7 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
   var radios = document.querySelectorAll('input[name="rf"]'), timer = null;
   function refresh() {
     if (dlg.open || document.hidden) return;
-    fetch(live.dataset.src).then(function (r) { return r.ok ? r.text() : null; })
+    fetch(withPrivacy(live.dataset.src)).then(function (r) { return r.ok ? r.text() : null; })
       .then(function (t) { if (t !== null && !dlg.open) live.innerHTML = t; }).catch(function () {});
   }
   function arm(sec) {
@@ -189,6 +193,10 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
     });
   });
   arm(Number(chosen));
+  function withPrivacy(url) {
+    if (!/[?&]privacy=1/.test(location.search) || /[?&]privacy=1/.test(url)) return url;
+    return url + (url.indexOf("?") < 0 ? "?" : "&") + "privacy=1";
+  }
   var eye = document.getElementById("eye");
   if (eye) eye.addEventListener("click", function () {
     var on = eye.getAttribute("aria-pressed") !== "true";
@@ -213,8 +221,14 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-frame]");
     if (b) {
-      fetch("/frame/" + b.dataset.frame).then(function (r) { return r.text(); })
+      fetch(withPrivacy("/frame/" + b.dataset.frame)).then(function (r) { return r.text(); })
         .then(function (t) { content.innerHTML = t; dlg.showModal(); });
+      return;
+    }
+    var iv = e.target.closest("[data-inv]");
+    if (iv) {
+      fetch(withPrivacy("/inverter/" + encodeURIComponent(iv.dataset.inv))).then(function (r) { return r.ok ? r.text() : null; })
+        .then(function (t) { if (t) { content.innerHTML = t; dlg.showModal(); } });
       return;
     }
     var c = e.target.closest("[data-copy]");
@@ -270,7 +284,10 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
         <span class="chip {{modecl .Mode}}">{{mode .Mode}}</span>
         <span class="chip{{if not (fresh .)}} warn{{end}}">{{ago .Time}}</span>
       </div>
+      <div class="foot">
+        <button class="btn" type="button" data-inv="{{.SourceIP}}">Details</button>
       {{if $.CanCut}}<label class="cut"><input type="checkbox" data-cut="{{.SourceIP}}"{{if .CloudCut}} checked{{end}}> Cut the cloud{{if and .CloudCut (ne .Mode "local")}} <span class="chip warn">applies on reconnect</span>{{end}}</label>{{end}}
+      </div>
     </div>
     {{else}}<div class="box empty">No live frame yet. The inverters send one about every 5 minutes.</div>{{end}}
   </div>
@@ -373,6 +390,45 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
 </details>
 {{end}}
 
+{{define "channels"}}
+<div class="dlg-head">
+  <div>
+    <h3>{{.Inverter.Name}}</h3>
+    <div class="cap">Panel inputs · {{date .Inverter.Time}} · {{.Inverter.ACPowerW}} W AC</div>
+  </div>
+  <button class="btn" type="button" data-close>Close</button>
+</div>
+<div class="dlg-body">
+  <div class="sec">
+    <h4>Inputs</h4>
+    <table class="ch">
+      <thead><tr><th>Input</th><th>Voltage</th><th>Current</th><th>Power</th><th>Energy today</th><th>Energy total</th></tr></thead>
+      <tbody>
+      {{range .Inverter.Channels}}<tr>
+        <td>{{.N}}</td>
+        <td>{{if .VoltageV}}{{f1 (deref .VoltageV)}} V{{else}}–{{end}}</td>
+        <td>{{if .CurrentA}}{{f1 (deref .CurrentA)}} A{{else}}–{{end}}</td>
+        <td>{{if .PowerW}}{{printf "%.0f" (deref .PowerW)}} W{{else}}–{{end}}</td>
+        <td>{{f1 .EnergyTodayKWh}} kWh</td>
+        <td>{{f1 .EnergyTotalKWh}} kWh</td>
+      </tr>{{end}}
+      </tbody>
+    </table>
+    <p class="cap">Power is voltage times current. A dash means the inverter does not report that value, or the value is not decoded yet.</p>
+  </div>
+  <div class="sec">
+    <h4>Grid and device</h4>
+    <div class="kv">
+      <div><span>AC power</span><b>{{.Inverter.ACPowerW}} W</b></div>
+      <div><span>Grid</span><b>{{f1 .Inverter.GridV}} V · {{f2 .Inverter.FreqHz}} Hz</b></div>
+      <div><span>Energy today</span><b>{{f1 .Inverter.EnergyTodayKWh}} kWh</b></div>
+      <div><span>Temperature</span><b>{{index .Inverter.TempC 0}} / {{index .Inverter.TempC 1}} °C</b></div>
+    </div>
+    <p class="cap">The inverter reports AC power in steps of about 256 W.</p>
+  </div>
+</div>
+{{end}}
+
 {{define "detail"}}
 <div class="dlg-head">
   <div>
@@ -390,7 +446,6 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
       <div><span>Grid</span><b>{{f1 .GridV}} V · {{f2 .FreqHz}} Hz</b></div>
       <div><span>Energy today</span><b>{{f1 .EnergyTodayKWh}} kWh</b></div>
       <div><span>Temperature</span><b>{{index .TempC 0}} / {{index .TempC 1}} °C</b></div>
-      {{$cur := .PVCurrentA}}{{range $i, $v := .PVVoltageV}}<div><span>PV input {{$i}}, unverified</span><b>{{f1 $v}} V · {{f1 (index $cur $i)}} A</b></div>{{end}}
     </div>
   </div>
   {{end}}
@@ -450,7 +505,11 @@ h1 em { color:var(--accent); font-style:italic; }
 .seg span { display:inline-block; font-family:var(--font-mono); font-size:12px; padding:4px 12px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--muted); }
 .seg input:checked + span { background:var(--accent-soft); color:var(--accent); border-color:var(--accent-soft); }
 .seg input:focus-visible + span { outline:2px solid var(--accent); outline-offset:3px; }
-.card .cut { display:flex; align-items:center; gap:8px; border-top:1px solid var(--line); padding-top:10px; font-size:13px; color:var(--muted); }
+.card .foot { display:flex; align-items:center; justify-content:space-between; gap:8px; border-top:1px solid var(--line); padding-top:10px; }
+.card .cut { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); }
+table.ch { width:100%; border-collapse:collapse; font-family:"JetBrains Mono",monospace; font-size:13px; }
+table.ch th { text-align:left; font-weight:400; color:var(--muted); padding:6px 8px; border-bottom:1px solid var(--line); }
+table.ch td { padding:8px; border-bottom:1px solid var(--line); }
 .card .cut input { accent-color:var(--good); width:16px; height:16px; }
 
 h2.t { font-size:1.3rem; font-weight:700; letter-spacing:-.01em; }

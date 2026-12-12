@@ -221,7 +221,7 @@ func TestPrivacyMode(t *testing.T) {
 		t.Fatal("fixture does not show identifiers when not private")
 	}
 	for _, path := range []string{"/?f=all", "/fragment?f=all", "/conn/1", "/frame/1", "/frame/2"} {
-		body := strings.ReplaceAll(get(path, true), `data-cut="192.0.2.101"`, "")
+		body := strings.NewReplacer(`data-cut="192.0.2.101"`, "", `data-inv="192.0.2.101"`, "").Replace(get(path, true))
 		for _, secret := range []string{"SX0000TEST001A", "192.0.2.101", "Roof-East"} {
 			if strings.Contains(body, secret) {
 				t.Errorf("%s leaks %s", path, secret)
@@ -236,5 +236,41 @@ func TestPrivacyMode(t *testing.T) {
 	}
 	if !strings.Contains(get("/?privacy=1", false), "SX0…01A") {
 		t.Error("query switch does not mask")
+	}
+}
+
+func TestInverterDetailPage(t *testing.T) {
+	store, err := OpenStore(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	id, _ := store.NewConn("192.0.2.101", 8883)
+	p := sampleTelemetryBytes()
+	store.AddFrame(id, "up", Frame{Data: p, Summary: "x", Topic: "loc/tsp/SX0000TEST001A", Payload: p})
+	h, _ := NewWeb(store, map[string]string{"192.0.2.101": "Roof-East"}, nil, &fakeCtl{set: map[string]bool{}})
+	get := func(path string, cookie bool) (int, string) {
+		req := httptest.NewRequest("GET", path, nil)
+		if cookie {
+			req.AddCookie(&http.Cookie{Name: "privacy", Value: "1"})
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code, rec.Body.String()
+	}
+	code, body := get("/inverter/192.0.2.101", false)
+	if code != 200 || !strings.Contains(body, "41.6 V") || !strings.Contains(body, "291 W") || !strings.Contains(body, "Roof-East") {
+		t.Errorf("detail: %d %s", code, body)
+	}
+	if code, _ := get("/inverter/192.0.2.250", false); code != 404 {
+		t.Errorf("unknown inverter: %d", code)
+	}
+	_, private := get("/inverter/192.0.2.101", true)
+	if strings.Contains(private, "Roof-East") || strings.Contains(private, "SX0000TEST001A") {
+		t.Error("detail leaks in privacy mode")
+	}
+	_, page := get("/?privacy=1", false)
+	if !strings.Contains(page, `data-inv="192.0.2.101"`) {
+		t.Error("details button lost its address in privacy mode")
 	}
 }

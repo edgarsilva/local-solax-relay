@@ -32,16 +32,18 @@ Time reply payload. The date and time fields are local time of the site, `utc` i
 | Word | Meaning | Status |
 |---|---|---|
 | w2 | grid voltage, ×0.1 V | verified |
-| w4 | AC power, W | verified against the SolaXCloud value and an external meter |
+| w4 | AC power, W. Always 256 × n + a number from 105 to 117, so it moves in steps of about 256 W. The meaning of the low byte is unknown. | matches the SolaXCloud value; resolution about ±128 W |
 | w5 | grid frequency, ×0.01 Hz | verified |
-| w6-w9 | DC input voltage per channel, ×0.1 V | tentative |
-| w10-w13 | DC input current, ×0.1 A | tentative (channel 4 does not fit) |
-| w14-w16 | DC input power channels 1-3, W | tentative |
+| w6-w9 | DC input voltage per channel, ×0.1 V | verified on four-panel units |
+| w10-w12 | DC input current channels 1-3, ×0.1 A | verified (w14-w16 equal voltage × current) |
+| w13 | channel 4, counts up to about 255 and wraps to 0 | not decoded |
+| w14-w16 | DC input power channels 1-3, W. Sometimes 256 too high on one channel. | use voltage × current instead |
+| w17 | constant 258 on four-panel units | not decoded |
 | w18 | lifetime energy, ×0.1 kWh; `w18 - w20` is constant during a day | tentative |
 | w19 | 256 × number of active channels (1024 or 512) | tentative |
 | w20 | energy today, ×0.1 kWh | verified against an external energy meter (within a few percent) |
 | w21, w22 | temperature, °C | plausible |
-| w27-w30 | energy today per channel, ×0.1 kWh (sum equals w20) | tentative |
-| w31, w33, w35, w37 | lifetime energy per channel, ×0.1 kWh (sum equals w18); each is followed by `256` | tentative |
+| w27-w30 | energy today per channel, ×0.1 kWh (sum equals w20) | verified |
+| w31, w33, w35, w37 | lifetime energy per channel, ×0.1 kWh (sum equals w18); each is followed by `256` | verified |
 
 A unit with fewer than four panels reports energy only on its used channels, and its DC voltage and current words follow a different pattern that is not decoded.

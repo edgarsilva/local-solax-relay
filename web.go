@@ -79,6 +79,7 @@ func NewWeb(store *Store, names map[string]string, loc *time.Location, ctl Cloud
 		"mode":   modeLabel,
 		"fresh":  func(t Telemetry) bool { return t.AgeSec <= freshSeconds },
 		"f1":     func(v float64) string { return fmt.Sprintf("%.1f", v) },
+		"deref":  func(v *float64) float64 { return *v },
 		"f2":     func(v float64) string { return fmt.Sprintf("%.2f", v) },
 		"kw":     func(n int) string { return fmt.Sprintf("%.2f", float64(n)/1000) },
 		"modecl": modeClass,
@@ -94,6 +95,7 @@ func NewWeb(store *Store, names map[string]string, loc *time.Location, ctl Cloud
 	mux.HandleFunc("GET /frame/{id}", w.frame)
 	mux.HandleFunc("GET /api/frames", w.apiFrames)
 	mux.HandleFunc("GET /api/inverters", w.apiInverters)
+	mux.HandleFunc("GET /inverter/{ip}", w.inverterDetail)
 	mux.HandleFunc("GET /api/series", w.apiSeries)
 	mux.HandleFunc("GET /shapes", w.shapes)
 	fonts, _ := fs.Sub(webFS, "web/fonts")
@@ -110,7 +112,7 @@ func (w *Web) private(r *http.Request) bool {
 	return err == nil && c.Value == "1"
 }
 
-var ipPattern = regexp.MustCompile(`(data-cut=")?\b\d{1,3}(?:\.\d{1,3}){3}\b`)
+var ipPattern = regexp.MustCompile(`(data-(?:cut|inv)=")?\b\d{1,3}(?:\.\d{1,3}){3}\b`)
 
 func shortSerial(s string) string {
 	if len(s) <= 6 {
@@ -147,7 +149,7 @@ func (w *Web) mask(page string) string {
 		page = strings.NewReplacer(pairs...).Replace(page)
 	}
 	return ipPattern.ReplaceAllStringFunc(page, func(m string) string {
-		if strings.HasPrefix(m, `data-cut="`) {
+		if strings.HasPrefix(m, "data-") {
 			return m
 		}
 		return "x.x.x.x"
@@ -574,6 +576,28 @@ type detail struct {
 	Dump      string
 	HasPay    bool
 	Private   bool
+}
+
+type channelsView struct {
+	Inverter Telemetry
+	Private  bool
+}
+
+func (w *Web) inverterDetail(rw http.ResponseWriter, r *http.Request) {
+	list, err := w.store.LatestTelemetry()
+	if err != nil {
+		http.Error(rw, "database error", http.StatusInternalServerError)
+		return
+	}
+	ip := r.PathValue("ip")
+	for _, t := range list {
+		if t.SourceIP == ip {
+			t.Name = w.name(t.SourceIP)
+			w.render(rw, r, "channels", channelsView{Inverter: t, Private: w.private(r)}, nil)
+			return
+		}
+	}
+	http.NotFound(rw, r)
 }
 
 func (w *Web) frame(rw http.ResponseWriter, r *http.Request) {
