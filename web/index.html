@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Local SolaX Relay</title>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+:root {
+  color-scheme: light;
+  --bg:#f5f4f0; --surface:#ffffff; --surface-2:#efede7; --fg:#1d1b17; --muted:#6a655b; --line:#e0dcd2;
+  --accent:#b4501b; --accent-soft:#f6e3d6; --good:#1f7a4a; --good-soft:#dff1e6; --warn:#8f5a00; --warn-soft:#f7ecd6;
+  --blue:#2b5f9e; --blue-soft:#dfe9f6; --code-bg:#ece9e1;
+  --font-display:"Instrument Serif","Iowan Old Style",Georgia,serif;
+  --font-body:"Manrope","Helvetica Neue",Arial,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark) { :root {
+  color-scheme: dark;
+  --bg:#14120f; --surface:#1c1915; --surface-2:#25211b; --fg:#ece8df; --muted:#a39d90; --line:#332e26;
+  --accent:#f0914f; --accent-soft:#3a2417; --good:#5cc489; --good-soft:#14301f; --warn:#e3a542; --warn-soft:#33270f;
+  --blue:#7fb0ea; --blue-soft:#17283d; --code-bg:#27231d; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font-family:var(--font-body); font-size:16px; line-height:1.55; -webkit-font-smoothing:antialiased; }
+.wrap { max-width:1000px; margin:0 auto; padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px)); padding-block:max(44px,env(safe-area-inset-top,0px)) 96px; display:grid; gap:40px; }
+.wrap > *, #live > * { min-width:0; }
+#live { display:grid; gap:40px; }
+h1,h2,h3,p,figure { margin:0; }
+a { color:var(--accent); text-underline-offset:3px; text-decoration-thickness:1px; }
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:4px; }
+code { font-family:var(--font-mono); font-size:.85em; background:var(--code-bg); padding:.1em .4em; border-radius:5px; }
+
+.top { display:grid; gap:18px; }
+.eyebrow { font-family:var(--font-mono); font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+h1 { font-family:var(--font-display); font-weight:400; font-size:clamp(2.6rem,7vw,4.2rem); line-height:1; letter-spacing:-.01em; text-wrap:balance; }
+h1 em { color:var(--accent); font-style:italic; }
+.lede { color:var(--muted); max-width:64ch; }
+.bar-row { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; font-size:14px; color:var(--muted); }
+.toggle { display:inline-flex; gap:8px; align-items:center; cursor:pointer; font-family:var(--font-mono); font-size:12px; }
+.toggle input { accent-color:var(--accent); width:16px; height:16px; }
+.seg { display:inline-flex; flex-wrap:wrap; gap:6px; }
+.seg label { position:relative; }
+.seg input { position:absolute; opacity:0; inset:0; margin:0; cursor:pointer; }
+.seg span { display:inline-block; font-family:var(--font-mono); font-size:12px; padding:4px 12px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--muted); }
+.seg input:checked + span { background:var(--accent-soft); color:var(--accent); border-color:var(--accent-soft); }
+.seg input:focus-visible + span { outline:2px solid var(--accent); outline-offset:3px; }
+.card .cut { display:flex; align-items:center; gap:8px; border-top:1px solid var(--line); padding-top:10px; font-size:13px; color:var(--muted); }
+.card .cut input { accent-color:var(--good); width:16px; height:16px; }
+
+h2.t { font-size:1.3rem; font-weight:700; letter-spacing:-.01em; }
+.cap { color:var(--muted); font-size:14px; max-width:68ch; }
+.block { display:grid; gap:14px; }
+.box { background:var(--surface); border:1px solid var(--line); border-radius:14px; }
+
+.hero { display:grid; grid-template-columns:minmax(220px,300px) 1fr; gap:0; overflow:hidden; }
+.hero .big { padding:22px 24px; display:grid; gap:6px; align-content:center; border-right:1px solid var(--line); }
+.hero .num { font-family:var(--font-display); font-size:clamp(3rem,8vw,4.6rem); line-height:1; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+.hero .num small { font-family:var(--font-body); font-size:1rem; color:var(--muted); margin-left:6px; letter-spacing:0; }
+.hero .sub { color:var(--muted); font-size:14px; }
+.hero .sub b { color:var(--fg); font-weight:700; font-variant-numeric:tabular-nums; }
+.chartbox { padding:14px 16px 8px; }
+.chartbox svg { display:block; width:100%; height:auto; }
+.ch-area { fill:var(--accent-soft); }
+.ch-line { fill:none; stroke:var(--accent); stroke-width:2; stroke-linejoin:round; }
+.ch-grid { stroke:var(--line); stroke-width:1; }
+.ch-t { font-family:var(--font-mono); font-size:10.5px; fill:var(--muted); }
+.empty { padding:22px 18px; color:var(--muted); }
+
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:14px; }
+.card { padding:18px 20px; display:grid; gap:10px; }
+.card .head { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+.card .nm { font-weight:700; }
+.card .sn { font-family:var(--font-mono); font-size:11.5px; color:var(--muted); }
+.card .w { font-family:var(--font-display); font-size:2.6rem; line-height:1; font-variant-numeric:tabular-nums; }
+.card .w small { font-family:var(--font-body); font-size:.9rem; color:var(--muted); margin-left:4px; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; }
+.chip { font-family:var(--font-mono); font-size:11.5px; padding:2px 9px; border-radius:999px; background:var(--surface-2); color:var(--muted); white-space:nowrap; }
+.chip.good { background:var(--good-soft); color:var(--good); }
+.chip.accent { background:var(--accent-soft); color:var(--accent); }
+.chip.warn { background:var(--warn-soft); color:var(--warn); }
+.chip.blue { background:var(--blue-soft); color:var(--blue); }
+.dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--good); margin-right:7px; }
+.dot.stale { background:var(--warn); }
+
+.fig-box { padding:12px 8px 8px; overflow-x:auto; }
+.fig-box svg { display:block; width:100%; min-width:680px; height:auto; color:var(--fg); }
+.d-box { fill:var(--surface); stroke:var(--muted); stroke-width:1.4; }
+.d-acc { fill:var(--surface); stroke:var(--accent); stroke-width:1.6; }
+.d-good { fill:var(--surface); stroke:var(--good); stroke-width:1.6; }
+.d-off { fill:none; stroke:var(--muted); stroke-dasharray:5 4; stroke-width:1.25; }
+.d-link { stroke:var(--muted); stroke-width:1.4; fill:none; }
+.d-link.a { stroke:var(--accent); } .d-link.g { stroke:var(--good); } .d-link.n { stroke-dasharray:5 4; }
+.d-t { font-family:var(--font-body); font-size:13.5px; font-weight:700; fill:var(--fg); }
+.d-s { font-family:var(--font-mono); font-size:11px; fill:var(--muted); }
+.d-arrow { fill:var(--muted); }
+.d-pill { fill:var(--blue-soft); }
+.d-pt { font-family:var(--font-mono); font-size:11.5px; fill:var(--blue); }
+
+.tabs { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.tab { font-family:var(--font-mono); font-size:12px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--muted); text-decoration:none; }
+.tab[aria-current=page] { background:var(--accent-soft); color:var(--accent); border-color:var(--accent-soft); }
+.sechead { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 14px; }
+.rows { display:grid; background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+.frame { display:grid; grid-template-columns:78px minmax(90px,150px) 1fr auto; gap:6px 14px; padding:12px 16px; border-top:1px solid var(--line); align-items:center; }
+.frame:first-child { border-top:none; }
+.frame .time { font-family:var(--font-mono); font-size:12px; color:var(--muted); }
+.frame .dev { font-size:13px; font-weight:600; }
+.frame .main { display:grid; gap:2px; min-width:0; }
+.frame .sum { font-family:var(--font-mono); font-size:12px; overflow-wrap:anywhere; }
+.frame .pv { font-family:var(--font-mono); font-size:11.5px; color:var(--muted); overflow-wrap:anywhere; }
+.btn { font-family:var(--font-mono); font-size:12px; padding:5px 14px; border-radius:999px; border:1px solid var(--line); background:var(--surface-2); color:var(--fg); cursor:pointer; }
+.btn:hover { border-color:var(--accent); color:var(--accent); }
+
+details.fold > summary { list-style:none; cursor:pointer; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px; }
+details.fold > summary::-webkit-details-marker { display:none; }
+details.fold > summary h2::after { content:"Show"; margin-left:14px; font-family:var(--font-mono); font-size:12px; font-weight:500; color:var(--accent); }
+details.fold[open] > summary h2::after { content:"Hide"; }
+details.fold .scroll { margin-top:14px; overflow-x:auto; }
+table.conn { width:100%; border-collapse:collapse; font-size:13px; }
+table.conn th { text-align:left; font-family:var(--font-mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); padding:10px 14px; background:var(--surface-2); white-space:nowrap; }
+table.conn td { padding:10px 14px; border-top:1px solid var(--line); white-space:nowrap; font-variant-numeric:tabular-nums; }
+
+dialog { width:min(860px,calc(100vw - 24px)); max-height:calc(100vh - 32px); border:1px solid var(--line); border-radius:16px; background:var(--surface); color:var(--fg); padding:0; }
+dialog::backdrop { background:rgba(20,18,15,.55); }
+.dlg-head { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; padding:18px 22px; border-bottom:1px solid var(--line); background:var(--surface); }
+.dlg-head h3 { font-size:1.15rem; font-weight:700; overflow-wrap:anywhere; }
+.dlg-body { padding:18px 22px 24px; display:grid; gap:18px; overflow:auto; max-height:calc(100vh - 160px); }
+.kv { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+.kv div { background:var(--surface-2); border-radius:10px; padding:10px 12px; }
+.kv span { display:block; font-family:var(--font-mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.kv b { font-size:1.05rem; font-variant-numeric:tabular-nums; }
+.sec { display:grid; gap:8px; }
+.sec h4 { margin:0; font-size:12px; font-family:var(--font-mono); letter-spacing:.06em; text-transform:uppercase; color:var(--muted); display:flex; justify-content:space-between; align-items:center; gap:10px; }
+pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px; font-family:var(--font-mono); font-size:12px; line-height:1.5; overflow:auto; max-height:320px; }
+
+@media (max-width:700px) {
+  .wrap { padding-block:32px 72px; gap:32px; }
+  .hero { grid-template-columns:1fr; } .hero .big { border-right:none; border-bottom:1px solid var(--line); }
+  .frame { grid-template-columns:1fr auto; } .frame .time,.frame .dev { grid-column:1; } .frame .main { grid-column:1 / -1; }
+}
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+</style></head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">local solax relay · your inverters, your data, read locally</div>
+    <h1>Your <em>own</em> solar data</h1>
+    <p class="lede">The inverters talk to this relay. It stores every message and serves it as JSON. A connection is marked as cloud when the relay still forwards it to SolaX, and local when the relay answers it alone.</p>
+    <div class="bar-row">
+      <span class="eyebrow">Refresh</span>
+      <div class="seg" role="radiogroup" aria-label="Refresh interval">
+        <label><input type="radio" name="rf" value="5"><span>5s</span></label>
+        <label><input type="radio" name="rf" value="30"><span>30s</span></label>
+        <label><input type="radio" name="rf" value="60"><span>1m</span></label>
+        <label><input type="radio" name="rf" value="180"><span>3m</span></label>
+        <label><input type="radio" name="rf" value="300"><span>5m</span></label>
+      </div>
+      <a href="/shapes">frame shapes</a><span>API: <code>/api/inverters</code> · <code>/api/frames?publish=1</code> · <code>/api/series</code></span>
+    </div>
+  </header>
+  <div id="live" data-src="/fragment?f={{.Filter}}&amp;conn={{.ConnID}}">{{template "live" .}}</div>
+</div>
+
+<dialog id="dlg" aria-label="Message details"><div id="dlg-content"></div></dialog>
+
+<script>
+(function () {
+  var live = document.getElementById("live");
+  var dlg = document.getElementById("dlg"), content = document.getElementById("dlg-content");
+  var radios = document.querySelectorAll('input[name="rf"]'), timer = null;
+  function refresh() {
+    if (dlg.open || document.hidden) return;
+    fetch(live.dataset.src).then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (t) { if (t !== null && !dlg.open) live.innerHTML = t; }).catch(function () {});
+  }
+  function arm(sec) {
+    clearInterval(timer);
+    timer = setInterval(refresh, sec * 1000);
+  }
+  var saved = null;
+  try { saved = localStorage.getItem("refresh"); } catch (e) {}
+  var chosen = "30";
+  radios.forEach(function (r) { if (r.value === saved) chosen = saved; });
+  radios.forEach(function (r) {
+    r.checked = r.value === chosen;
+    r.addEventListener("change", function () {
+      try { localStorage.setItem("refresh", r.value); } catch (e) {}
+      arm(Number(r.value));
+    });
+  });
+  arm(Number(chosen));
+  document.addEventListener("change", function (e) {
+    var box = e.target.closest("[data-cut]");
+    if (!box) return;
+    var cut = box.checked;
+    if (cut && !confirm("Cut the cloud for this inverter? The relay answers it alone and nothing goes to SolaX. It reconnects within seconds.")) {
+      box.checked = false;
+      return;
+    }
+    box.disabled = true;
+    fetch("/api/inverters/" + encodeURIComponent(box.dataset.cut) + "/cloud-cut", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cut: cut })
+    }).then(function (r) { if (!r.ok) throw new Error(r.status); setTimeout(refresh, 4000); })
+      .catch(function () { box.checked = !cut; alert("The change failed."); })
+      .then(function () { box.disabled = false; });
+  });
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-frame]");
+    if (b) {
+      fetch("/frame/" + b.dataset.frame).then(function (r) { return r.text(); })
+        .then(function (t) { content.innerHTML = t; dlg.showModal(); });
+      return;
+    }
+    var c = e.target.closest("[data-copy]");
+    if (c) {
+      var el = document.getElementById(c.dataset.copy);
+      if (el && navigator.clipboard) navigator.clipboard.writeText(el.textContent).then(function () {
+        var old = c.textContent; c.textContent = "copied"; setTimeout(function () { c.textContent = old; }, 1200);
+      });
+      return;
+    }
+    if (e.target.closest("[data-close]") || e.target === dlg) dlg.close();
+  });
+})();
+</script>
+</body></html>
+
+{{define "live"}}
+<section class="block">
+  <h2 class="t">Right now</h2>
+  <div class="box hero">
+    <div class="big">
+      <div class="eyebrow">Total AC power</div>
+      <div class="num">{{kw .TotalW}}<small>kW</small></div>
+      <div class="sub"><b>{{f1 .TodayKWh}}</b> kWh today · <b>{{.FreshN}}</b> of {{len .Inverters}} reporting</div>
+    </div>
+    <div class="chartbox">
+      {{if .Chart.Has}}
+      <svg viewBox="0 0 {{.Chart.Width}} {{.Chart.High}}" role="img" aria-label="Total AC power today in 5 minute steps, peak {{.Chart.MaxW}} watts">
+        <line class="ch-grid" x1="0" y1="{{.Chart.High}}" x2="{{.Chart.Width}}" y2="{{.Chart.High}}"/>
+        <line class="ch-grid" x1="0" y1="10" x2="{{.Chart.Width}}" y2="10" stroke-dasharray="3 4"/>
+        <text class="ch-t" x="4" y="8">{{.Chart.MaxW}} W</text>
+        <path class="ch-area" d="{{.Chart.Area}}"/>
+        <path class="ch-line" d="{{.Chart.Line}}"/>
+        {{range .Chart.Ticks}}<text class="ch-t" x="{{.X}}" y="{{$.Chart.High}}" dy="-4">{{.Label}}</text>{{end}}
+      </svg>
+      {{else}}<div class="empty">The chart fills in after two reports from every inverter.</div>{{end}}
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <h2 class="t">Inverters</h2>
+  <div class="cards">
+    {{range .Inverters}}
+    <div class="box card">
+      <div class="head"><span class="nm"><span class="dot{{if not (fresh .)}} stale{{end}}"></span>{{.Name}}</span><span class="sn">{{.Serial}}</span></div>
+      <div class="w">{{.ACPowerW}}<small>W</small></div>
+      <div class="chips">
+        <span class="chip">{{f1 .GridV}} V</span>
+        <span class="chip">{{f2 .FreqHz}} Hz</span>
+        <span class="chip">{{index .TempC 0}} °C</span>
+        <span class="chip blue">{{f1 .EnergyTodayKWh}} kWh today</span>
+        <span class="chip {{modecl .Mode}}">{{mode .Mode}}</span>
+        <span class="chip{{if not (fresh .)}} warn{{end}}">{{ago .Time}}</span>
+      </div>
+      {{if $.CanCut}}<label class="cut"><input type="checkbox" data-cut="{{.SourceIP}}"{{if .CloudCut}} checked{{end}}> Cut the cloud{{if and .CloudCut (ne .Mode "local")}} <span class="chip warn">applies on reconnect</span>{{end}}</label>{{end}}
+    </div>
+    {{else}}<div class="box empty">No live frame yet. The inverters send one about every 5 minutes.</div>{{end}}
+  </div>
+</section>
+
+<figure class="block">
+  <h2 class="t">How the data travels</h2>
+  <div class="box fig-box">
+    <svg viewBox="0 0 800 300" role="img" aria-label="Inverters ask the network DNS for the SolaX cloud name and get the relay address. The relay decrypts the connection, stores every message and serves the dashboard and JSON API. {{.Forward}} inverters are forwarded to the cloud and {{.Local}} are answered locally.">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="d-arrow"/></marker></defs>
+      <rect class="d-box" x="16" y="96" width="150" height="88" rx="10"/>
+      <text class="d-t" x="91" y="122" text-anchor="middle">Inverters</text>
+      <rect class="d-pill" x="46" y="134" width="90" height="22" rx="11"/>
+      <text class="d-pt" x="91" y="149" text-anchor="middle">{{kw .TotalW}} kW</text>
+
+      <rect class="d-box" x="226" y="20" width="160" height="56" rx="10"/>
+      <text class="d-t" x="306" y="45" text-anchor="middle">Network / DNS</text>
+      <text class="d-s" x="306" y="62" text-anchor="middle">cloud name → relay</text>
+
+      <rect class="d-acc" x="296" y="104" width="190" height="72" rx="10"/>
+      <text class="d-t" x="391" y="134" text-anchor="middle">solax-relay</text>
+      <text class="d-s" x="391" y="152" text-anchor="middle">decrypt · store · reply</text>
+
+      <rect class="{{if gt .Forward 0}}d-box{{else}}d-off{{end}}" x="590" y="30" width="170" height="84" rx="10"/>
+      <text class="d-t" x="675" y="54" text-anchor="middle">SolaX cloud</text>
+      <text class="d-s" x="675" y="71" text-anchor="middle">{{if gt .Forward 0}}{{.Forward}} forwarded{{else}}cut off{{end}}</text>
+      {{if gt .Forward 0}}<rect class="d-pill" x="630" y="82" width="90" height="22" rx="11"/>
+      <text class="d-pt" x="675" y="97" text-anchor="middle">{{kw .ForwardW}} kW</text>{{end}}
+
+      <rect class="{{if gt .Local 0}}d-good{{else}}d-off{{end}}" x="590" y="170" width="170" height="84" rx="10"/>
+      <text class="d-t" x="675" y="194" text-anchor="middle">Local replies</text>
+      <text class="d-s" x="675" y="211" text-anchor="middle">{{if gt .Local 0}}{{.Local}} inverters{{else}}not used yet{{end}}</text>
+      {{if gt .Local 0}}<rect class="d-pill" x="630" y="222" width="90" height="22" rx="11"/>
+      <text class="d-pt" x="675" y="237" text-anchor="middle">{{kw .LocalW}} kW</text>{{end}}
+
+      <rect class="d-box" x="296" y="224" width="190" height="56" rx="10"/>
+      <text class="d-t" x="391" y="249" text-anchor="middle">Dashboard + JSON API</text>
+      <text class="d-s" x="391" y="266" text-anchor="middle">:8080 · SQLite</text>
+
+
+      <line class="d-link" x1="166" y1="140" x2="294" y2="140" marker-end="url(#ah)"/>
+      <polyline class="d-link n" points="91,94 91,48 224,48" marker-end="url(#ah)"/>
+      <line class="d-link n" x1="350" y1="78" x2="350" y2="102" marker-end="url(#ah)"/>
+      <polyline class="d-link {{if gt .Forward 0}}a{{else}}n{{end}}" points="486,124 538,124 538,72 588,72" marker-end="url(#ah)"/>
+      <polyline class="d-link {{if gt .Local 0}}g{{else}}n{{end}}" points="486,156 538,156 538,208 588,208" marker-end="url(#ah)"/>
+      <line class="d-link" x1="391" y1="178" x2="391" y2="222" marker-end="url(#ah)"/>
+    </svg>
+  </div>
+  <p class="cap">Dashed parts are not in use. The relay forwards a connection to the cloud, or answers it itself when the inverter is in local mode.</p>
+</figure>
+
+<section class="block">
+  <div class="sechead">
+    <h2 class="t">{{if .ConnID}}Frames of connection {{.ConnID}}{{else}}Messages{{end}}</h2>
+    <span class="cap">{{if .ConnID}}every stored frame{{else}}latest 60 of the last 24 hours{{end}}</span>
+    <div class="tabs">
+      {{if .ConnID}}<a class="tab" href="/">All connections</a>
+      {{else}}
+      <a class="tab" href="/?f=messages"{{if eq .Filter "messages"}} aria-current="page"{{end}}>Messages</a>
+      <a class="tab" href="/?f=all"{{if eq .Filter "all"}} aria-current="page"{{end}}>All frames</a>
+      {{end}}
+    </div>
+  </div>
+  <div class="rows">
+    {{range .Frames}}
+    <div class="frame">
+      <span class="time">{{clock .Time}}</span>
+      <span class="dev">{{name .Src}}</span>
+      <div class="main">
+        <span class="sum"><span class="chip {{if eq .Dir "up"}}blue{{else}}accent{{end}}">{{if eq .Dir "up"}}from inverter{{else}}to inverter{{end}}</span> {{if .Topic}}{{short .Topic}}{{else}}{{.Summary}}{{end}}</span>
+        {{if .Payload}}<span class="pv">{{text .Payload}}</span>{{end}}
+      </div>
+      <button class="btn" data-frame="{{.ID}}" type="button">View</button>
+    </div>
+    {{else}}<div class="empty">No frames yet.</div>{{end}}
+  </div>
+</section>
+
+<details class="fold">
+  <summary><h2 class="t">Connections</h2><span class="cap">last 24 hours, up to 30 · {{.Stats.Conns}} stored in total, {{.Stats.Frames}} frames</span></summary>
+  <div class="box scroll">
+    <table class="conn">
+      <thead><tr><th>#</th><th>Started</th><th>Device</th><th>Port</th><th>Mode</th><th>Up</th><th>Down</th><th>State</th></tr></thead>
+      <tbody>
+      {{range .Conns}}
+        <tr>
+          <td><a href="/conn/{{.ID}}">{{.ID}}</a></td>
+          <td>{{date .Started}}</td>
+          <td>{{name .Src}}</td>
+          <td>{{.Port}}</td>
+          <td><span class="chip {{modecl .Mode}}">{{mode .Mode}}</span></td>
+          <td>{{kb .BytesUp}}</td>
+          <td>{{kb .BytesDown}}</td>
+          <td><span class="chip {{if eq .State "closed"}}good{{else if eq .State "open"}}blue{{else}}warn{{end}}">{{.State}}</span></td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</details>
+{{end}}
+
+{{define "detail"}}
+<div class="dlg-head">
+  <div>
+    <h3>{{if .Frame.Topic}}{{.Frame.Topic}}{{else}}{{.Frame.Summary}}{{end}}</h3>
+    <div class="cap">{{.Name}} · {{date .Frame.Time}} · {{if eq .Frame.Dir "up"}}from inverter{{else}}to inverter{{end}} · {{.Frame.Size}} bytes · <span class="chip {{modecl .Frame.Mode}}">{{mode .Frame.Mode}}</span></div>
+  </div>
+  <button class="btn" type="button" data-close>Close</button>
+</div>
+<div class="dlg-body">
+  {{with .Telemetry}}
+  <div class="sec">
+    <h4>Decoded live data</h4>
+    <div class="kv">
+      <div><span>AC power</span><b>{{.ACPowerW}} W</b></div>
+      <div><span>Grid</span><b>{{f1 .GridV}} V · {{f2 .FreqHz}} Hz</b></div>
+      <div><span>Energy today</span><b>{{f1 .EnergyTodayKWh}} kWh</b></div>
+      <div><span>Temperature</span><b>{{index .TempC 0}} / {{index .TempC 1}} °C</b></div>
+      {{$cur := .PVCurrentA}}{{range $i, $v := .PVVoltageV}}<div><span>PV input {{$i}}, unverified</span><b>{{f1 $v}} V · {{f1 (index $cur $i)}} A</b></div>{{end}}
+    </div>
+  </div>
+  {{end}}
+  {{if .JSON}}
+  <div class="sec"><h4>JSON payload <button class="btn" type="button" data-copy="p-json">copy</button></h4><pre id="p-json">{{.JSON}}</pre></div>
+  {{else if .Text}}
+  <div class="sec"><h4>Text payload <button class="btn" type="button" data-copy="p-text">copy</button></h4><pre id="p-text">{{.Text}}</pre></div>
+  {{end}}
+  {{if .HasPay}}
+  <div class="sec"><h4>Payload hex <button class="btn" type="button" data-copy="p-hex">copy</button></h4><pre id="p-hex">{{.PayloadHx}}</pre></div>
+  {{end}}
+  <div class="sec"><h4>Whole packet</h4><pre>{{.Dump}}</pre></div>
+</div>
+{{end}}
+
+{{define "shapes.html"}}<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Local SolaX Relay · frame shapes</title>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+:root {
+  color-scheme: light;
+  --bg:#f5f4f0; --surface:#ffffff; --surface-2:#efede7; --fg:#1d1b17; --muted:#6a655b; --line:#e0dcd2;
+  --accent:#b4501b; --accent-soft:#f6e3d6; --good:#1f7a4a; --good-soft:#dff1e6; --warn:#8f5a00; --warn-soft:#f7ecd6;
+  --blue:#2b5f9e; --blue-soft:#dfe9f6; --code-bg:#ece9e1;
+  --font-display:"Instrument Serif","Iowan Old Style",Georgia,serif;
+  --font-body:"Manrope","Helvetica Neue",Arial,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark) { :root {
+  color-scheme: dark;
+  --bg:#14120f; --surface:#1c1915; --surface-2:#25211b; --fg:#ece8df; --muted:#a39d90; --line:#332e26;
+  --accent:#f0914f; --accent-soft:#3a2417; --good:#5cc489; --good-soft:#14301f; --warn:#e3a542; --warn-soft:#33270f;
+  --blue:#7fb0ea; --blue-soft:#17283d; --code-bg:#27231d; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font-family:var(--font-body); font-size:16px; line-height:1.55; -webkit-font-smoothing:antialiased; }
+.wrap { max-width:1000px; margin:0 auto; padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px)); padding-block:max(44px,env(safe-area-inset-top,0px)) 96px; display:grid; gap:40px; }
+.wrap > *, #live > * { min-width:0; }
+#live { display:grid; gap:40px; }
+h1,h2,h3,p,figure { margin:0; }
+a { color:var(--accent); text-underline-offset:3px; text-decoration-thickness:1px; }
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:4px; }
+code { font-family:var(--font-mono); font-size:.85em; background:var(--code-bg); padding:.1em .4em; border-radius:5px; }
+
+.top { display:grid; gap:18px; }
+.eyebrow { font-family:var(--font-mono); font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+h1 { font-family:var(--font-display); font-weight:400; font-size:clamp(2.6rem,7vw,4.2rem); line-height:1; letter-spacing:-.01em; text-wrap:balance; }
+h1 em { color:var(--accent); font-style:italic; }
+.lede { color:var(--muted); max-width:64ch; }
+.bar-row { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; font-size:14px; color:var(--muted); }
+.toggle { display:inline-flex; gap:8px; align-items:center; cursor:pointer; font-family:var(--font-mono); font-size:12px; }
+.toggle input { accent-color:var(--accent); width:16px; height:16px; }
+.seg { display:inline-flex; flex-wrap:wrap; gap:6px; }
+.seg label { position:relative; }
+.seg input { position:absolute; opacity:0; inset:0; margin:0; cursor:pointer; }
+.seg span { display:inline-block; font-family:var(--font-mono); font-size:12px; padding:4px 12px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--muted); }
+.seg input:checked + span { background:var(--accent-soft); color:var(--accent); border-color:var(--accent-soft); }
+.seg input:focus-visible + span { outline:2px solid var(--accent); outline-offset:3px; }
+.card .cut { display:flex; align-items:center; gap:8px; border-top:1px solid var(--line); padding-top:10px; font-size:13px; color:var(--muted); }
+.card .cut input { accent-color:var(--good); width:16px; height:16px; }
+
+h2.t { font-size:1.3rem; font-weight:700; letter-spacing:-.01em; }
+.cap { color:var(--muted); font-size:14px; max-width:68ch; }
+.block { display:grid; gap:14px; }
+.box { background:var(--surface); border:1px solid var(--line); border-radius:14px; }
+
+.hero { display:grid; grid-template-columns:minmax(220px,300px) 1fr; gap:0; overflow:hidden; }
+.hero .big { padding:22px 24px; display:grid; gap:6px; align-content:center; border-right:1px solid var(--line); }
+.hero .num { font-family:var(--font-display); font-size:clamp(3rem,8vw,4.6rem); line-height:1; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+.hero .num small { font-family:var(--font-body); font-size:1rem; color:var(--muted); margin-left:6px; letter-spacing:0; }
+.hero .sub { color:var(--muted); font-size:14px; }
+.hero .sub b { color:var(--fg); font-weight:700; font-variant-numeric:tabular-nums; }
+.chartbox { padding:14px 16px 8px; }
+.chartbox svg { display:block; width:100%; height:auto; }
+.ch-area { fill:var(--accent-soft); }
+.ch-line { fill:none; stroke:var(--accent); stroke-width:2; stroke-linejoin:round; }
+.ch-grid { stroke:var(--line); stroke-width:1; }
+.ch-t { font-family:var(--font-mono); font-size:10.5px; fill:var(--muted); }
+.empty { padding:22px 18px; color:var(--muted); }
+
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:14px; }
+.card { padding:18px 20px; display:grid; gap:10px; }
+.card .head { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+.card .nm { font-weight:700; }
+.card .sn { font-family:var(--font-mono); font-size:11.5px; color:var(--muted); }
+.card .w { font-family:var(--font-display); font-size:2.6rem; line-height:1; font-variant-numeric:tabular-nums; }
+.card .w small { font-family:var(--font-body); font-size:.9rem; color:var(--muted); margin-left:4px; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; }
+.chip { font-family:var(--font-mono); font-size:11.5px; padding:2px 9px; border-radius:999px; background:var(--surface-2); color:var(--muted); white-space:nowrap; }
+.chip.good { background:var(--good-soft); color:var(--good); }
+.chip.accent { background:var(--accent-soft); color:var(--accent); }
+.chip.warn { background:var(--warn-soft); color:var(--warn); }
+.chip.blue { background:var(--blue-soft); color:var(--blue); }
+.dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--good); margin-right:7px; }
+.dot.stale { background:var(--warn); }
+
+.fig-box { padding:12px 8px 8px; overflow-x:auto; }
+.fig-box svg { display:block; width:100%; min-width:680px; height:auto; color:var(--fg); }
+.d-box { fill:var(--surface); stroke:var(--muted); stroke-width:1.4; }
+.d-acc { fill:var(--surface); stroke:var(--accent); stroke-width:1.6; }
+.d-good { fill:var(--surface); stroke:var(--good); stroke-width:1.6; }
+.d-off { fill:none; stroke:var(--muted); stroke-dasharray:5 4; stroke-width:1.25; }
+.d-link { stroke:var(--muted); stroke-width:1.4; fill:none; }
+.d-link.a { stroke:var(--accent); } .d-link.g { stroke:var(--good); } .d-link.n { stroke-dasharray:5 4; }
+.d-t { font-family:var(--font-body); font-size:13.5px; font-weight:700; fill:var(--fg); }
+.d-s { font-family:var(--font-mono); font-size:11px; fill:var(--muted); }
+.d-arrow { fill:var(--muted); }
+.d-pill { fill:var(--blue-soft); }
+.d-pt { font-family:var(--font-mono); font-size:11.5px; fill:var(--blue); }
+
+.tabs { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.tab { font-family:var(--font-mono); font-size:12px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--muted); text-decoration:none; }
+.tab[aria-current=page] { background:var(--accent-soft); color:var(--accent); border-color:var(--accent-soft); }
+.sechead { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 14px; }
+.rows { display:grid; background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+.frame { display:grid; grid-template-columns:78px minmax(90px,150px) 1fr auto; gap:6px 14px; padding:12px 16px; border-top:1px solid var(--line); align-items:center; }
+.frame:first-child { border-top:none; }
+.frame .time { font-family:var(--font-mono); font-size:12px; color:var(--muted); }
+.frame .dev { font-size:13px; font-weight:600; }
+.frame .main { display:grid; gap:2px; min-width:0; }
+.frame .sum { font-family:var(--font-mono); font-size:12px; overflow-wrap:anywhere; }
+.frame .pv { font-family:var(--font-mono); font-size:11.5px; color:var(--muted); overflow-wrap:anywhere; }
+.btn { font-family:var(--font-mono); font-size:12px; padding:5px 14px; border-radius:999px; border:1px solid var(--line); background:var(--surface-2); color:var(--fg); cursor:pointer; }
+.btn:hover { border-color:var(--accent); color:var(--accent); }
+
+details.fold > summary { list-style:none; cursor:pointer; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px; }
+details.fold > summary::-webkit-details-marker { display:none; }
+details.fold > summary h2::after { content:"Show"; margin-left:14px; font-family:var(--font-mono); font-size:12px; font-weight:500; color:var(--accent); }
+details.fold[open] > summary h2::after { content:"Hide"; }
+details.fold .scroll { margin-top:14px; overflow-x:auto; }
+table.conn { width:100%; border-collapse:collapse; font-size:13px; }
+table.conn th { text-align:left; font-family:var(--font-mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); padding:10px 14px; background:var(--surface-2); white-space:nowrap; }
+table.conn td { padding:10px 14px; border-top:1px solid var(--line); white-space:nowrap; font-variant-numeric:tabular-nums; }
+
+dialog { width:min(860px,calc(100vw - 24px)); max-height:calc(100vh - 32px); border:1px solid var(--line); border-radius:16px; background:var(--surface); color:var(--fg); padding:0; }
+dialog::backdrop { background:rgba(20,18,15,.55); }
+.dlg-head { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; padding:18px 22px; border-bottom:1px solid var(--line); background:var(--surface); }
+.dlg-head h3 { font-size:1.15rem; font-weight:700; overflow-wrap:anywhere; }
+.dlg-body { padding:18px 22px 24px; display:grid; gap:18px; overflow:auto; max-height:calc(100vh - 160px); }
+.kv { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+.kv div { background:var(--surface-2); border-radius:10px; padding:10px 12px; }
+.kv span { display:block; font-family:var(--font-mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.kv b { font-size:1.05rem; font-variant-numeric:tabular-nums; }
+.sec { display:grid; gap:8px; }
+.sec h4 { margin:0; font-size:12px; font-family:var(--font-mono); letter-spacing:.06em; text-transform:uppercase; color:var(--muted); display:flex; justify-content:space-between; align-items:center; gap:10px; }
+pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px; font-family:var(--font-mono); font-size:12px; line-height:1.5; overflow:auto; max-height:320px; }
+
+@media (max-width:700px) {
+  .wrap { padding-block:32px 72px; gap:32px; }
+  .hero { grid-template-columns:1fr; } .hero .big { border-right:none; border-bottom:1px solid var(--line); }
+  .frame { grid-template-columns:1fr auto; } .frame .time,.frame .dev { grid-column:1; } .frame .main { grid-column:1 / -1; }
+}
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+</style>
+</head><body><div class="wrap">
+<header class="top">
+  <div class="eyebrow">local solax relay · reference</div>
+  <h1>Every frame <em>shape</em></h1>
+  <p class="lede">One row for each kind of message seen on the wire: direction, packet type, topic and size. Sizes of a message are listed when they differ. This page is a snapshot of the stored frames and does not refresh. <a href="/">Back to the dashboard</a></p>
+</header>
+<section class="block"><div class="box scroll" style="overflow-x:auto">
+<table class="conn">
+<thead><tr><th>Direction</th><th>Type</th><th>Topic</th><th>Sizes (bytes)</th><th>Seen</th><th>First</th><th>Last</th><th></th></tr></thead>
+<tbody>
+{{range .Rows}}<tr>
+<td><span class="chip {{if eq .Dir "up"}}blue{{else}}accent{{end}}">{{if eq .Dir "up"}}from inverter{{else}}to inverter{{end}}</span></td>
+<td>{{.Kind}}</td><td><code>{{if .Topic}}{{.Topic}}{{else}}-{{end}}</code></td><td>{{.Sizes}}</td><td>{{.Count}}</td>
+<td>{{date .First}}</td><td>{{date .Last}}</td>
+<td><button class="btn" data-frame="{{.Example}}" type="button">Example</button></td>
+</tr>{{else}}<tr><td colspan="8" class="empty">No frames yet.</td></tr>{{end}}
+</tbody></table></div></section>
+</div>
+<dialog id="dlg" aria-label="Message details"><div id="dlg-content"></div></dialog>
+<script>
+(function () {
+  var dlg = document.getElementById("dlg"), content = document.getElementById("dlg-content");
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-frame]");
+    if (b) { fetch("/frame/" + b.dataset.frame).then(function (r) { return r.text(); }).then(function (t) { content.innerHTML = t; dlg.showModal(); }); return; }
+    var c = e.target.closest("[data-copy]");
+    if (c) { var el = document.getElementById(c.dataset.copy); if (el && navigator.clipboard) navigator.clipboard.writeText(el.textContent); return; }
+    if (e.target.closest("[data-close]") || e.target === dlg) dlg.close();
+  });
+})();
+</script>
+</body></html>{{end}}

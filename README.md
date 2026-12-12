@@ -1,0 +1,161 @@
+# Local SolaX Relay
+
+Read the live data of your own SolaX micro-inverters on your own network, and decide whether the SolaX cloud may see it.
+
+SolaX X1-Micro inverters send their data to `mqtt001.solaxcloud.com` over MQTT and TLS. They offer no local interface. This relay sits between the inverters and the cloud:
+
+```
+inverter ──DNS──► your DNS server (name -> relay address)
+inverter ──MQTT/TLS──► solax-relay ──MQTT/TLS──► SolaX cloud      (forward mode)
+inverter ──MQTT/TLS──► solax-relay                                 (local mode, cloud cut)
+                           │
+                           └─► SQLite ─► dashboard + JSON API
+```
+
+- **Forward mode:** the relay decrypts the connection, stores every message, and forwards it to the cloud. The cloud keeps working as before.
+- **Local mode:** the relay answers the inverter itself, the way the cloud does. Nothing goes to SolaX. The inverter keeps working and keeps sending data every 5 minutes.
+- **Dashboard and API:** current power, a chart of today, every message with a payload viewer, and JSON for scripts.
+
+This is an unofficial tool for your own devices on your own network. It is not affiliated with SolaX. It was built and tested on the X1-Micro-4in1-G2 only. Other models may use other frame layouts (see `docs/protocol.md`).
+
+## Requirements
+
+- A Linux host (a small VM or LXC is enough) in the same network as the inverters, or one they can reach. It needs 512 MB RAM and a fixed IP address.
+- A DNS server that can answer one name differently for chosen clients (AdGuard Home, Pi-hole, dnsmasq, UniFi, and others).
+- Go 1.27 or newer to build (see `go.mod`) (the binary has no other dependencies).
+- Ports 1883, 8883 and 443 free on the host, and 8080 for the dashboard.
+
+## Quick start
+
+1. **Build**
+
+   ```
+   CGO_ENABLED=0 go build -trimpath -o solax-relay .
+   ```
+
+2. **Run** (as root, or give the binary `CAP_NET_BIND_SERVICE`). Create a login first; the dashboard shows every message your inverters send:
+
+   ```
+   (umask 077; printf 'admin:%s\n' "$(head -c 24 /dev/urandom | base64 | tr -d '/+=')" > web-auth)
+   ./solax-relay -db ./relay.db -tz Europe/Madrid -web :8080 -web-auth-file ./web-auth
+   ```
+
+   Without `-web`, the dashboard listens on `127.0.0.1:8080` only. The relay refuses to listen on any other address without `-web-auth-file`.
+
+   The relay creates a self-signed certificate next to the database on the first start.
+
+3. **Point the inverters at the relay.** Add a DNS rewrite for `mqtt001.solaxcloud.com` that returns the relay's IP address, **only for the inverters**. Examples:
+
+   - AdGuard Home, in *Custom filtering rules*:
+     `||mqtt001.solaxcloud.com^$dnsrewrite=192.0.2.50,client=192.0.2.101|192.0.2.102`
+   - dnsmasq, with the inverters on their own tag or VLAN: `address=/mqtt001.solaxcloud.com/192.0.2.50`
+
+   Give the inverters fixed DHCP leases. The relay keys its settings by their IP address.
+
+   The relay connects to the cloud by IP address (`-upstream`), so a rewrite of the name can never loop back to the relay. If SolaX changes that address, set the new one with `-upstream`.
+
+4. **Make the inverters reconnect.** An inverter looks up the name only when it opens a connection. Restart it, or disconnect it from Wi-Fi for a moment. It then connects to the relay.
+
+5. **Open the dashboard** at `http://<relay-ip>:8080/` and log in with the user and password from the file.
+
+### Do the inverters appear by themselves?
+
+Yes. An inverter shows up after its first live frame, which arrives within 5 minutes of connecting. You do not register it. The card shows the serial number. Give it a friendly name with `-names 192.0.2.101=Roof-East,192.0.2.102=Roof-West`.
+
+The DNS rewrite decides which devices use the relay. An inverter without the rewrite keeps talking to the cloud directly and never appears.
+
+## Cutting the cloud
+
+Each inverter card has a **Cut the cloud** switch.
+
+- On: the relay answers that inverter itself. The relay closes its open connection, the inverter reconnects within seconds, and from then on nothing goes to SolaX.
+- Off: the relay forwards that inverter to the cloud again.
+
+The choice is stored in the database and survives restarts. The switch is also available at start-up with `-local-clients 192.0.2.101`.
+
+What the relay answers in local mode: CONNACK, SUBACK, PUBACK, PINGRESP and the time reply (`respsynctime`) with the current time in the `-tz` zone. In 1 hour of captured traffic the cloud sent nothing else. Capture a day in forward mode first and check the **frame shapes** page (`/shapes`) for any other message from the cloud before you cut.
+
+The SolaXCloud app and portal stop updating for a cut inverter. Firmware updates through the cloud stop too.
+
+To go back, switch the card off. If the relay is down, remove the DNS rewrite and the inverters talk to the cloud directly.
+
+## Dashboard
+
+| Part | What it shows |
+|---|---|
+| Right now | total AC power, energy today, chart of today in 5-minute steps |
+| Inverters | power, grid voltage, frequency, temperature, energy today, mode, age of the last frame, the cloud switch |
+| How the data travels | the path of the data, with the power of the forwarded and the local inverters |
+| Messages | the latest 60 MQTT messages of the last 24 hours; **View** opens the decoded values, JSON, hex and the packet dump |
+| Connections | connections of the last 24 hours (fold); open one to see all of its frames |
+| Frame shapes (`/shapes`) | one row per kind of frame ever seen: direction, type, topic, sizes, count |
+
+The refresh buttons (5s to 5m) set how often the page reloads. The inverters send new data every 5 minutes, so a short interval only shows the age of the data.
+
+## Command line
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `-db` | `solax-relay.db` | SQLite database file |
+| `-web` | `127.0.0.1:8080` | dashboard and API address; a non-loopback address needs `-web-auth-file` |
+| `-web-auth-file` | none | file with `user:password`; turns on HTTP basic auth |
+| `-ports` | `1883,8883,443` | listen ports, forwarded to the same port upstream |
+| `-tls-ports` | `8883` | ports where TLS is decrypted (empty: no decryption, no payloads) |
+| `-upstream` | `47.254.152.103` | address of the SolaX cloud broker |
+| `-cert-dir` | directory of `-db` | holds the relay certificate files |
+| `-names` | none | `ip=label` pairs for the dashboard |
+| `-local-clients` | none | source IPs answered locally from the start |
+| `-store-credentials` | off | store the MQTT user name and password of the inverters as sent (masked by default) |
+| `-tz` | `Local` | time zone sent to the inverters and used for "today" |
+| `-retain` | `336h` | keep non-telemetry frames this long |
+| `-retain-telemetry` | `8760h` | keep live data frames this long |
+
+## JSON API
+
+All routes need the basic-auth login when `-web-auth-file` is set.
+
+```
+curl -u user:password http://relay:8080/api/inverters
+```
+
+| Route | Returns |
+|---|---|
+| `GET /api/inverters` | total power, energy today, and per inverter: `ac_power_w`, `grid_voltage_v`, `frequency_hz`, `energy_today_kwh`, `temperature_c`, `mode`, `cloud_cut`, `age_s` and the raw `words` |
+| `GET /api/series?days=n` | stored live points (time, serial, power, energy, temperature); `days` is 1 to 31 |
+| `GET /api/frames?publish=1&limit=<n>&after=<id>&conn=<id>` | MQTT messages with topic and payload (hex, text, JSON). `limit` is 1 to 200 (default 100). Newest first; with `after`, oldest first |
+| `POST /api/inverters/<ip>/cloud-cut` | body `{"cut": true}` or `{"cut": false}`; content type must be `application/json` |
+
+## Run it as a service
+
+`deploy/solax-relay.service` is a hardened systemd unit. It reads extra flags from `/etc/default/solax-relay`:
+
+```
+useradd --system --home /var/lib/solax-relay --create-home solax
+install -m 755 solax-relay /usr/local/bin/
+install -m 644 deploy/solax-relay.service /etc/systemd/system/
+install -d -m 755 /etc/solax-relay
+(umask 027; printf 'admin:%s\n' "$(head -c 24 /dev/urandom | base64 | tr -d '/+=')" > /etc/solax-relay/web-auth)
+chown root:solax /etc/solax-relay/web-auth
+echo 'SOLAX_RELAY_FLAGS="-web :8080 -web-auth-file /etc/solax-relay/web-auth -tz Europe/Madrid"' > /etc/default/solax-relay
+systemctl daemon-reload && systemctl enable --now solax-relay
+```
+
+`scripts/deploy.sh <ssh-host>` builds, copies and restarts the service. It needs root ssh access to the host. A restart drops the inverters for a few seconds. They reconnect by themselves.
+
+## Security notes
+
+- The dashboard has no TLS. Turn on `-web-auth-file`, and keep the dashboard on the LAN. Do not expose port 8080 to the internet.
+- The database holds every message, including the inverter serial numbers. Treat it as private. The relay overwrites the MQTT user name and password of the inverters' CONNECT packets with asterisks before it stores them (turn this off with `-store-credentials`). The real bytes still go to the cloud in forward mode, because forwarding uses the live packet, not the stored copy.
+- The relay accepts connections from any address that can reach its ports and has no allowlist. Keep it on the inverters' network or behind a firewall.
+- The dashboard fonts (Instrument Serif, Manrope, JetBrains Mono, SIL Open Font License 1.1) are served from the binary. The page contacts no third party.
+
+## Development
+
+```
+go vet ./...
+go test -race -count=1 ./...
+```
+
+MIT licensed (see `LICENSE`).
+
+Layout: `relay.go` (accept, forward, idle limits), `local.go` (cloud replies), `decode.go` (TLS and MQTT framing), `solax.go` (live frame decoder), `store.go` (SQLite), `web.go` and `web/index.html` (dashboard and API), `certs.go` (certificates). `docs/features.md` maps each feature to its test. `docs/protocol.md` describes the wire format.

@@ -1,0 +1,8 @@
+/solax-relay
+*.db
+*.db-*
+*.pem
+*.pin
+*.tmp
+*.bak*
+web-auth
