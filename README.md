@@ -66,6 +66,10 @@ Yes. An inverter shows up after its first live frame, which arrives within 5 min
 
 The DNS rewrite decides which devices use the relay. An inverter without the rewrite keeps talking to the cloud directly and never appears.
 
+## Set up with an AI agent
+
+Give your coding agent `AGENTS.md`. It lists the steps, what the agent must ask you first, and the evidence to collect.
+
 ## Cutting the cloud
 
 Each inverter card has a **Cut the cloud** switch.
