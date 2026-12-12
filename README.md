@@ -126,6 +126,7 @@ curl -u user:password http://relay:8080/api/inverters
 | `GET /api/inverters` | total power, energy today, and per inverter: `ac_power_w`, `grid_voltage_v`, `frequency_hz`, `energy_today_kwh`, `temperature_c`, `ac_current_a`, `energy_total_kwh`, `rated_power_w`, `mdsp_version`, `communication_version`, `channels` (per panel input: `voltage_v`, `current_a`, `power_w`, `energy_today_kwh`, `energy_total_kwh`), `mode`, `cloud_cut`, `age_s` and the raw `words` |
 | `GET /api/series?days=n` | stored live points (time, serial, power, energy, temperature); `days` is 1 to 31 |
 | `GET /api/frames?publish=1&limit=<n>&after=<id>&conn=<id>` | MQTT messages with topic and payload (hex, text, JSON). `limit` is 1 to 200 (default 100). Newest first; with `after`, oldest first |
+| `GET /metrics` | Prometheus text format, see [Prometheus and Grafana](#prometheus-and-grafana) |
 | `POST /api/inverters/<ip>/cloud-cut` | body `{"cut": true}` or `{"cut": false}`; content type must be `application/json` |
 
 ## Home Assistant
@@ -149,11 +150,43 @@ sensor:
 
 Use `value_json.energy_today_kwh` for the energy of the day (`device_class: energy`, `unit_of_measurement: kWh`, `state_class: total_increasing`). The inverters send new values every 5 minutes, so a shorter `scan_interval` adds nothing.
 
+## Prometheus and Grafana
+
+`GET /metrics` serves Prometheus text format behind the same login. Every metric has the labels `serial` and `name`. Panel inputs also have `input` (1 to 4).
+
+| Metric | Meaning |
+|---|---|
+| `solax_ac_power_watts`, `solax_grid_voltage_volts`, `solax_ac_current_amps`, `solax_grid_frequency_hertz` | AC output of an inverter |
+| `solax_temperature_celsius` (label `sensor`) | temperature as the inverter reports it |
+| `solax_input_power_watts`, `solax_input_voltage_volts`, `solax_input_current_amps` | one panel input |
+| `solax_energy_today_kwh`, `solax_input_energy_today_kwh` | energy produced today |
+| `solax_energy_produced_kwh_total`, `solax_input_energy_produced_kwh_total` | lifetime energy (counters) |
+| `solax_data_age_seconds` | seconds since the last live frame |
+| `solax_cloud_cut` | 1 when the relay answers the inverter itself |
+| `solax_rated_power_watts`, `solax_info` | rated power; firmware versions as labels |
+| `solax_relay_stored_connections`, `solax_relay_stored_frames` | database size |
+
+The live values (power, voltage, current, frequency, temperature and the per-input values) are left out when the last frame is older than 11 minutes, so graphs show a gap at night. The energy values stay. The inverters report every 5 minutes, so scrape every 30 to 60 seconds at most.
+
+Scrape config:
+
+```yaml
+scrape_configs:
+  - job_name: solax-relay
+    scrape_interval: 30s
+    metrics_path: /metrics
+    basic_auth:
+      username: admin
+      password_file: /etc/prometheus/solax-relay-password
+    static_configs:
+      - targets: ["relay-host:8080"]
+```
+
 ## Coming soon
 
 - **MQTT publishing with Home Assistant discovery.** The relay will publish every live frame to your own MQTT broker, so Home Assistant receives the values locally without polling.
 - **Webhook push.** The relay will send each live frame as JSON to a URL you choose.
-- **Grafana stack (LGTM).** A Prometheus `/metrics` endpoint for Mimir or any Prometheus, and logs of the messages for Loki.
+- **Logs for Loki.** The messages as logs, next to the metrics.
 
 Until then, poll the JSON API as shown above.
 

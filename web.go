@@ -98,6 +98,7 @@ func NewWeb(store *Store, names map[string]string, loc *time.Location, ctl Cloud
 	mux.HandleFunc("GET /api/inverters", w.apiInverters)
 	mux.HandleFunc("GET /inverter/{ip}", w.inverterDetail)
 	mux.HandleFunc("GET /api/series", w.apiSeries)
+	mux.HandleFunc("GET /metrics", w.metrics)
 	mux.HandleFunc("GET /shapes", w.shapes)
 	mux.HandleFunc("GET /messages", w.messages)
 	mux.HandleFunc("GET /connections", w.connections)
