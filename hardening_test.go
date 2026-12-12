@@ -269,6 +269,9 @@ func TestInverterDetailPage(t *testing.T) {
 	if strings.Contains(private, "Roof-East") || strings.Contains(private, "SX0000TEST001A") {
 		t.Error("detail leaks in privacy mode")
 	}
+	if code, icon := get("/favicon.svg", false); code != 200 || !strings.Contains(icon, "<svg") {
+		t.Errorf("favicon: %d", code)
+	}
 	_, page := get("/?privacy=1", false)
 	if !strings.Contains(page, `data-inv="192.0.2.101"`) {
 		t.Error("details button lost its address in privacy mode")

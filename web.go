@@ -21,7 +21,7 @@ import (
 	"unicode/utf8"
 )
 
-//go:embed web/*.html web/fonts
+//go:embed web/*.html web/*.svg web/fonts
 var webFS embed.FS
 
 const (
@@ -97,6 +97,8 @@ func NewWeb(store *Store, names map[string]string, loc *time.Location, ctl Cloud
 	mux.HandleFunc("GET /inverter/{ip}", w.inverterDetail)
 	mux.HandleFunc("GET /api/series", w.apiSeries)
 	mux.HandleFunc("GET /shapes", w.shapes)
+	assets, _ := fs.Sub(webFS, "web")
+	mux.Handle("GET /favicon.svg", w.cached(http.FileServerFS(assets)))
 	fonts, _ := fs.Sub(webFS, "web/fonts")
 	mux.Handle("GET /fonts/", http.StripPrefix("/fonts/", w.cached(http.FileServerFS(fonts))))
 	mux.HandleFunc("POST /api/inverters/{ip}/cloud-cut", w.cloudCut)
