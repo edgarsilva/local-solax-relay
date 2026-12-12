@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"database/sql"
+	"math"
 	"strings"
 	"time"
 
@@ -295,21 +296,7 @@ func connState(ended int64, ok int) string {
 	return StateFailed
 }
 
-// Conns returns the newest connections.
-func (s *Store) Conns(limit int) ([]ConnRow, error) {
-	return s.ConnsSince(limit, time.Time{})
-}
-
-// ConnsSince returns the newest connections that started after since or are
-// still open.
-func (s *Store) ConnsSince(limit int, since time.Time) ([]ConnRow, error) {
-	rows, err := s.rdb.Query(`SELECT c.id, c.started_ms, c.ended_ms, c.src, c.port, c.kind, c.sni,
-		c.bytes_up, c.bytes_down,
-		c.upstream_ok, c.mode
-		FROM conns c WHERE c.started_ms >= ? OR c.ended_ms = 0 ORDER BY c.id DESC LIMIT ?`, sinceMs(since), limit)
-	if err != nil {
-		return nil, err
-	}
+func scanConns(rows *sql.Rows) ([]ConnRow, error) {
 	defer rows.Close()
 	var out []ConnRow
 	for rows.Next() {
@@ -325,6 +312,39 @@ func (s *Store) ConnsSince(limit int, since time.Time) ([]ConnRow, error) {
 		out = append(out, c)
 	}
 	return out, rows.Err()
+}
+
+// Conns returns the newest connections.
+func (s *Store) Conns(limit int) ([]ConnRow, error) {
+	return s.ConnsSince(limit, time.Time{})
+}
+
+// ConnsSince returns the newest connections that started after since or are
+// still open.
+func (s *Store) ConnsSince(limit int, since time.Time) ([]ConnRow, error) {
+	rows, err := s.rdb.Query(`SELECT c.id, c.started_ms, c.ended_ms, c.src, c.port, c.kind, c.sni,
+		c.bytes_up, c.bytes_down,
+		c.upstream_ok, c.mode
+		FROM conns c WHERE c.started_ms >= ? OR c.ended_ms = 0 ORDER BY c.id DESC LIMIT ?`, sinceMs(since), limit)
+	if err != nil {
+		return nil, err
+	}
+	return scanConns(rows)
+}
+
+// ConnsBefore returns up to limit connections older than beforeID, newest
+// first. A zero beforeID starts at the newest connection.
+func (s *Store) ConnsBefore(beforeID int64, limit int) ([]ConnRow, error) {
+	if beforeID <= 0 {
+		beforeID = math.MaxInt64
+	}
+	rows, err := s.rdb.Query(`SELECT c.id, c.started_ms, c.ended_ms, c.src, c.port, c.kind, c.sni,
+		c.bytes_up, c.bytes_down, c.upstream_ok, c.mode
+		FROM conns c WHERE c.id < ? ORDER BY c.id DESC LIMIT ?`, beforeID, limit)
+	if err != nil {
+		return nil, err
+	}
+	return scanConns(rows)
 }
 
 const frameSelect = `SELECT f.id, f.conn_id, f.ts_ms, f.dir, f.size, f.summary, f.data, c.src, c.port, f.topic,
@@ -370,6 +390,38 @@ func (s *Store) FramesSince(connID, afterID int64, limit int, publishOnly bool, 
 		where += ` AND f.topic <> ''`
 	}
 	rows, err := s.rdb.Query(frameSelect+where+` ORDER BY f.id `+order+` LIMIT ?`, append(args, limit)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []FrameRow
+	for rows.Next() {
+		f, err := scanFrame(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
+
+// FramesBefore returns up to limit frames older than beforeID, newest first,
+// optionally for one connection and only MQTT messages when publishOnly is set.
+// A zero beforeID starts at the newest frame.
+func (s *Store) FramesBefore(connID, beforeID int64, limit int, publishOnly bool) ([]FrameRow, error) {
+	where := `WHERE f.id < ?`
+	args := []any{beforeID}
+	if beforeID <= 0 {
+		args[0] = int64(math.MaxInt64)
+	}
+	if connID > 0 {
+		where += ` AND f.conn_id = ?`
+		args = append(args, connID)
+	}
+	if publishOnly {
+		where += ` AND f.topic <> ''`
+	}
+	rows, err := s.rdb.Query(frameSelect+where+` ORDER BY f.id DESC LIMIT ?`, append(args, limit)...)
 	if err != nil {
 		return nil, err
 	}

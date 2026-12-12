@@ -4,149 +4,7 @@
 <title>Local SolaX Relay</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/fonts/fonts.css">
-<style>
-:root {
-  color-scheme: light;
-  --bg:#f5f4f0; --surface:#ffffff; --surface-2:#efede7; --fg:#1d1b17; --muted:#6a655b; --line:#e0dcd2;
-  --accent:#b4501b; --accent-soft:#f6e3d6; --good:#1f7a4a; --good-soft:#dff1e6; --warn:#8f5a00; --warn-soft:#f7ecd6;
-  --blue:#2b5f9e; --blue-soft:#dfe9f6; --code-bg:#ece9e1;
-  --font-display:"Instrument Serif","Iowan Old Style",Georgia,serif;
-  --font-body:"Manrope","Helvetica Neue",Arial,sans-serif;
-  --font-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
-}
-@media (prefers-color-scheme: dark) { :root {
-  color-scheme: dark;
-  --bg:#14120f; --surface:#1c1915; --surface-2:#25211b; --fg:#ece8df; --muted:#a39d90; --line:#332e26;
-  --accent:#f0914f; --accent-soft:#3a2417; --good:#5cc489; --good-soft:#14301f; --warn:#e3a542; --warn-soft:#33270f;
-  --blue:#7fb0ea; --blue-soft:#17283d; --code-bg:#27231d; } }
-* { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:var(--fg); font-family:var(--font-body); font-size:16px; line-height:1.55; -webkit-font-smoothing:antialiased; }
-.wrap { max-width:1000px; margin:0 auto; padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px)); padding-block:max(44px,env(safe-area-inset-top,0px)) 96px; display:grid; gap:40px; }
-.wrap > *, #live > * { min-width:0; }
-#live { display:grid; gap:40px; }
-h1,h2,h3,p,figure { margin:0; }
-a { color:var(--accent); text-underline-offset:3px; text-decoration-thickness:1px; }
-a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:4px; }
-code { font-family:var(--font-mono); font-size:.85em; background:var(--code-bg); padding:.1em .4em; border-radius:5px; }
-
-.top { display:grid; gap:18px; }
-.eyebrow { font-family:var(--font-mono); font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
-h1 { font-family:var(--font-display); font-weight:400; font-size:clamp(2.6rem,7vw,4.2rem); line-height:1; letter-spacing:-.01em; text-wrap:balance; }
-h1 em { color:var(--accent); font-style:italic; }
-.lede { color:var(--muted); max-width:64ch; }
-.bar-row { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; font-size:14px; color:var(--muted); }
-.toggle { display:inline-flex; gap:8px; align-items:center; cursor:pointer; font-family:var(--font-mono); font-size:12px; }
-.toggle input { accent-color:var(--accent); width:16px; height:16px; }
-.seg { display:inline-flex; flex-wrap:wrap; gap:6px; }
-.seg label { position:relative; }
-.seg input { position:absolute; opacity:0; inset:0; margin:0; cursor:pointer; }
-.seg span { display:inline-block; font-family:var(--font-mono); font-size:12px; padding:4px 12px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--muted); }
-.seg input:checked + span { background:var(--accent-soft); color:var(--accent); border-color:var(--accent-soft); }
-.seg input:focus-visible + span { outline:2px solid var(--accent); outline-offset:3px; }
-.card .foot { display:flex; align-items:center; justify-content:space-between; gap:8px; border-top:1px solid var(--line); padding-top:10px; }
-.card .cut { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); }
-table.ch { width:100%; border-collapse:collapse; font-family:"JetBrains Mono",monospace; font-size:13px; }
-table.ch th { text-align:left; font-weight:400; color:var(--muted); padding:6px 8px; border-bottom:1px solid var(--line); }
-table.ch td { padding:8px; border-bottom:1px solid var(--line); }
-.card .cut input { accent-color:var(--good); width:16px; height:16px; }
-
-h2.t { font-size:1.3rem; font-weight:700; letter-spacing:-.01em; }
-.cap { color:var(--muted); font-size:14px; max-width:68ch; }
-.block { display:grid; gap:14px; }
-.box { background:var(--surface); border:1px solid var(--line); border-radius:14px; }
-
-.hero { display:grid; grid-template-columns:minmax(220px,300px) 1fr; gap:0; overflow:hidden; }
-.hero .big { padding:22px 24px; display:grid; gap:6px; align-content:center; border-right:1px solid var(--line); }
-.hero .num { font-family:var(--font-display); font-size:clamp(3rem,8vw,4.6rem); line-height:1; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
-.hero .num small { font-family:var(--font-body); font-size:1rem; color:var(--muted); margin-left:6px; letter-spacing:0; }
-.hero .sub { color:var(--muted); font-size:14px; }
-.hero .sub b { color:var(--fg); font-weight:700; font-variant-numeric:tabular-nums; }
-.chartbox { padding:14px 16px 8px; }
-.chartbox svg { display:block; width:100%; height:auto; }
-.ch-area { fill:var(--accent-soft); }
-.ch-line { fill:none; stroke:var(--accent); stroke-width:2; stroke-linejoin:round; }
-.ch-grid { stroke:var(--line); stroke-width:1; }
-.ch-t { font-family:var(--font-mono); font-size:10.5px; fill:var(--muted); }
-.empty { padding:22px 18px; color:var(--muted); }
-
-.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:14px; }
-.card { padding:18px 20px; display:grid; gap:10px; }
-.card .head { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
-.card .nm { font-weight:700; }
-.card .sn { font-family:var(--font-mono); font-size:11.5px; color:var(--muted); }
-.card .w { font-family:var(--font-display); font-size:2.6rem; line-height:1; font-variant-numeric:tabular-nums; }
-.card .w small { font-family:var(--font-body); font-size:.9rem; color:var(--muted); margin-left:4px; }
-.chips { display:flex; flex-wrap:wrap; gap:6px; }
-.chip { font-family:var(--font-mono); font-size:11.5px; padding:2px 9px; border-radius:999px; background:var(--surface-2); color:var(--muted); white-space:nowrap; }
-.chip.good { background:var(--good-soft); color:var(--good); }
-.chip.accent { background:var(--accent-soft); color:var(--accent); }
-.chip.warn { background:var(--warn-soft); color:var(--warn); }
-.chip.blue { background:var(--blue-soft); color:var(--blue); }
-.dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--good); margin-right:7px; }
-.dot.stale { background:var(--warn); }
-
-.fig-box { padding:12px 8px 8px; overflow-x:auto; }
-.fig-box svg { display:block; width:100%; min-width:680px; height:auto; color:var(--fg); }
-.d-box { fill:var(--surface); stroke:var(--muted); stroke-width:1.4; }
-.d-acc { fill:var(--surface); stroke:var(--accent); stroke-width:1.6; }
-.d-good { fill:var(--surface); stroke:var(--good); stroke-width:1.6; }
-.d-off { fill:none; stroke:var(--muted); stroke-dasharray:5 4; stroke-width:1.25; }
-.d-link { stroke:var(--muted); stroke-width:1.4; fill:none; }
-.d-link.a { stroke:var(--accent); } .d-link.g { stroke:var(--good); } .d-link.n { stroke-dasharray:5 4; }
-.d-t { font-family:var(--font-body); font-size:13.5px; font-weight:700; fill:var(--fg); }
-.d-s { font-family:var(--font-mono); font-size:11px; fill:var(--muted); }
-.d-arrow { fill:var(--muted); }
-.d-pill { fill:var(--blue-soft); }
-.d-pt { font-family:var(--font-mono); font-size:11.5px; fill:var(--blue); }
-
-.tabs { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-.tab { font-family:var(--font-mono); font-size:12px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--muted); text-decoration:none; }
-.tab[aria-current=page] { background:var(--accent-soft); color:var(--accent); border-color:var(--accent-soft); }
-.sechead { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 14px; }
-.rows { display:grid; background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
-.frame { display:grid; grid-template-columns:78px minmax(90px,150px) 1fr auto; gap:6px 14px; padding:12px 16px; border-top:1px solid var(--line); align-items:center; }
-.frame:first-child { border-top:none; }
-.frame .time { font-family:var(--font-mono); font-size:12px; color:var(--muted); }
-.frame .dev { font-size:13px; font-weight:600; }
-.frame .main { display:grid; gap:2px; min-width:0; }
-.frame .sum { font-family:var(--font-mono); font-size:12px; overflow-wrap:anywhere; }
-.frame .pv { font-family:var(--font-mono); font-size:11.5px; color:var(--muted); overflow-wrap:anywhere; }
-.btn { font-family:var(--font-mono); font-size:12px; padding:5px 14px; border-radius:999px; border:1px solid var(--line); background:var(--surface-2); color:var(--fg); cursor:pointer; }
-.btn:hover { border-color:var(--accent); color:var(--accent); }
-.btn.eye { display:inline-flex; align-items:center; gap:7px; }
-.btn.eye[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); border-color:var(--accent-soft); }
-
-details.fold > summary { list-style:none; cursor:pointer; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px; }
-details.fold > summary::-webkit-details-marker { display:none; }
-details.fold > summary h2::after { content:"Show"; margin-left:14px; font-family:var(--font-mono); font-size:12px; font-weight:500; color:var(--accent); }
-details.fold[open] > summary h2::after { content:"Hide"; }
-details.fold .scroll { margin-top:14px; overflow-x:auto; }
-details.fold .fold-tabs { margin-top:14px; }
-details.fold .rows { margin-top:14px; }
-table.conn { width:100%; border-collapse:collapse; font-size:13px; }
-table.conn th { text-align:left; font-family:var(--font-mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); padding:10px 14px; background:var(--surface-2); white-space:nowrap; }
-table.conn td { padding:10px 14px; border-top:1px solid var(--line); white-space:nowrap; font-variant-numeric:tabular-nums; }
-
-dialog { width:min(860px,calc(100vw - 24px)); max-height:calc(100vh - 32px); border:1px solid var(--line); border-radius:16px; background:var(--surface); color:var(--fg); padding:0; }
-dialog::backdrop { background:rgba(20,18,15,.55); }
-.dlg-head { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; padding:18px 22px; border-bottom:1px solid var(--line); background:var(--surface); }
-.dlg-head h3 { font-size:1.15rem; font-weight:700; overflow-wrap:anywhere; }
-.dlg-body { padding:18px 22px 24px; display:grid; gap:18px; overflow:auto; max-height:calc(100vh - 160px); }
-.kv { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
-.kv div { background:var(--surface-2); border-radius:10px; padding:10px 12px; }
-.kv span { display:block; font-family:var(--font-mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
-.kv b { font-size:1.05rem; font-variant-numeric:tabular-nums; }
-.sec { display:grid; gap:8px; }
-.sec h4 { margin:0; font-size:12px; font-family:var(--font-mono); letter-spacing:.06em; text-transform:uppercase; color:var(--muted); display:flex; justify-content:space-between; align-items:center; gap:10px; }
-pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px; font-family:var(--font-mono); font-size:12px; line-height:1.5; overflow:auto; max-height:320px; }
-
-@media (max-width:700px) {
-  .wrap { padding-block:32px 72px; gap:32px; }
-  .hero { grid-template-columns:1fr; } .hero .big { border-right:none; border-bottom:1px solid var(--line); }
-  .frame { grid-template-columns:1fr auto; } .frame .time,.frame .dev { grid-column:1; } .frame .main { grid-column:1 / -1; }
-}
-@media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
-</style></head>
+<style>{{template "style"}}</style></head>
 <body>
 <div class="wrap">
   <header class="top">
@@ -379,6 +237,7 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
     </div>
     {{else}}<div class="empty">No frames yet.</div>{{end}}
   </div>
+  {{if not .ConnID}}<p class="more"><a href="/messages?{{if eq .Filter "all"}}f=all&amp;{{end}}{{if .Private}}privacy=1{{end}}">See all messages</a></p>{{end}}
 </details>
 </section>
 
@@ -404,6 +263,7 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
       </tbody>
     </table>
   </div>
+  <p class="more"><a href="/connections{{if .Private}}?privacy=1{{end}}">See all connections</a></p>
 </details>
 </section>
 {{end}}
@@ -488,7 +348,41 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
 <title>Local SolaX Relay · frame shapes</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/fonts/fonts.css">
-<style>
+<style>{{template "style"}}</style>
+</head><body><div class="wrap">
+<header class="top">
+  <div class="eyebrow">local solax relay · reference</div>
+  <h1>Every frame <em>shape</em></h1>
+  <p class="lede">One row for each kind of message seen on the wire: direction, packet type, topic and size. Sizes of a message are listed when they differ. This page is a snapshot of the stored frames and does not refresh. <a href="/">Back to the dashboard</a></p>
+</header>
+<section class="block"><div class="box scroll" style="overflow-x:auto">
+<table class="conn">
+<thead><tr><th>Direction</th><th>Type</th><th>Topic</th><th>Sizes (bytes)</th><th>Seen</th><th>First</th><th>Last</th><th></th></tr></thead>
+<tbody>
+{{range .Rows}}<tr>
+<td><span class="chip {{if eq .Dir "up"}}blue{{else}}accent{{end}}">{{if eq .Dir "up"}}from inverter{{else}}to inverter{{end}}</span></td>
+<td>{{.Kind}}</td><td><code>{{if .Topic}}{{.Topic}}{{else}}-{{end}}</code></td><td>{{.Sizes}}</td><td>{{.Count}}</td>
+<td>{{date .First}}</td><td>{{date .Last}}</td>
+<td><button class="btn" data-frame="{{.Example}}" type="button">Example</button></td>
+</tr>{{else}}<tr><td colspan="8" class="empty">No frames yet.</td></tr>{{end}}
+</tbody></table></div></section>
+</div>
+<dialog id="dlg" aria-label="Message details"><div id="dlg-content"></div></dialog>
+<script>
+(function () {
+  var dlg = document.getElementById("dlg"), content = document.getElementById("dlg-content");
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-frame]");
+    if (b) { fetch("/frame/" + b.dataset.frame).then(function (r) { return r.text(); }).then(function (t) { content.innerHTML = t; dlg.showModal(); }); return; }
+    var c = e.target.closest("[data-copy]");
+    if (c) { var el = document.getElementById(c.dataset.copy); if (el && navigator.clipboard) navigator.clipboard.writeText(el.textContent); return; }
+    if (e.target.closest("[data-close]") || e.target === dlg) dlg.close();
+  });
+})();
+</script>
+</body></html>{{end}}
+
+{{define "style"}}
 :root {
   color-scheme: light;
   --bg:#f5f4f0; --surface:#ffffff; --surface-2:#efede7; --fg:#1d1b17; --muted:#6a655b; --line:#e0dcd2;
@@ -607,6 +501,8 @@ details.fold[open] > summary h2::after { content:"Hide"; }
 details.fold .scroll { margin-top:14px; overflow-x:auto; }
 details.fold .fold-tabs { margin-top:14px; }
 details.fold .rows { margin-top:14px; }
+.more { margin:14px 0 0; font-family:var(--font-mono); font-size:12px; }
+.pager { display:flex; justify-content:space-between; gap:14px; margin-top:14px; font-family:var(--font-mono); font-size:12px; }
 table.conn { width:100%; border-collapse:collapse; font-size:13px; }
 table.conn th { text-align:left; font-family:var(--font-mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); padding:10px 14px; background:var(--surface-2); white-space:nowrap; }
 table.conn td { padding:10px 14px; border-top:1px solid var(--line); white-space:nowrap; font-variant-numeric:tabular-nums; }
@@ -630,24 +526,70 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
   .frame { grid-template-columns:1fr auto; } .frame .time,.frame .dev { grid-column:1; } .frame .main { grid-column:1 / -1; }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
-</style>
+{{end}}
+
+{{define "list.html"}}<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Local SolaX Relay · {{.Title}}</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>{{template "style"}}
+.frame { grid-template-columns:150px minmax(90px,150px) 1fr auto; }
+@media (max-width:700px) { .frame { grid-template-columns:1fr auto; } }</style>
 </head><body><div class="wrap">
 <header class="top">
-  <div class="eyebrow">local solax relay · reference</div>
-  <h1>Every frame <em>shape</em></h1>
-  <p class="lede">One row for each kind of message seen on the wire: direction, packet type, topic and size. Sizes of a message are listed when they differ. This page is a snapshot of the stored frames and does not refresh. <a href="/">Back to the dashboard</a></p>
+  <div class="eyebrow">local solax relay · history</div>
+  <h1>{{.Title}}</h1>
+  <p class="lede">{{.Lede}} <a href="/{{if .Private}}?privacy=1{{end}}">Back to the dashboard</a></p>
 </header>
-<section class="block"><div class="box scroll" style="overflow-x:auto">
-<table class="conn">
-<thead><tr><th>Direction</th><th>Type</th><th>Topic</th><th>Sizes (bytes)</th><th>Seen</th><th>First</th><th>Last</th><th></th></tr></thead>
-<tbody>
-{{range .Rows}}<tr>
-<td><span class="chip {{if eq .Dir "up"}}blue{{else}}accent{{end}}">{{if eq .Dir "up"}}from inverter{{else}}to inverter{{end}}</span></td>
-<td>{{.Kind}}</td><td><code>{{if .Topic}}{{.Topic}}{{else}}-{{end}}</code></td><td>{{.Sizes}}</td><td>{{.Count}}</td>
-<td>{{date .First}}</td><td>{{date .Last}}</td>
-<td><button class="btn" data-frame="{{.Example}}" type="button">Example</button></td>
-</tr>{{else}}<tr><td colspan="8" class="empty">No frames yet.</td></tr>{{end}}
-</tbody></table></div></section>
+<section class="block">
+  {{if eq .Kind "messages"}}
+  <div class="tabs">
+    <a class="tab" href="{{.MessagesURL}}"{{if eq .Filter "messages"}} aria-current="page"{{end}}>Messages</a>
+    <a class="tab" href="{{.AllURL}}"{{if eq .Filter "all"}} aria-current="page"{{end}}>All frames</a>
+  </div>
+  {{end}}
+  {{if eq .Kind "messages"}}
+  <div class="rows">
+    {{range .Frames}}
+    <div class="frame">
+      <span class="time">{{date .Time}}</span>
+      <span class="dev">{{name .Src}}</span>
+      <div class="main">
+        <span class="sum"><span class="chip {{if eq .Dir "up"}}blue{{else}}accent{{end}}">{{if eq .Dir "up"}}from inverter{{else}}to inverter{{end}}</span> {{if .Topic}}{{short .Topic}}{{else}}{{.Summary}}{{end}}</span>
+        {{if .Payload}}<span class="pv">{{text .Payload}}</span>{{end}}
+      </div>
+      <button class="btn" data-frame="{{.ID}}" type="button">View</button>
+    </div>
+    {{else}}<div class="empty">No frames yet.</div>{{end}}
+  </div>
+  {{else}}
+  <div class="box scroll" style="overflow-x:auto">
+    <table class="conn">
+      <thead><tr><th>#</th><th>Started</th><th>Device</th><th>Port</th><th>Mode</th><th>Up</th><th>Down</th><th>State</th></tr></thead>
+      <tbody>
+      {{range .Conns}}
+        <tr>
+          <td><a href="/conn/{{.ID}}">{{.ID}}</a></td>
+          <td>{{date .Started}}</td>
+          <td>{{name .Src}}</td>
+          <td>{{.Port}}</td>
+          <td><span class="chip {{modecl .Mode}}">{{mode .Mode}}</span></td>
+          <td>{{kb .BytesUp}}</td>
+          <td>{{kb .BytesDown}}</td>
+          <td><span class="chip {{if eq .State "closed"}}good{{else if eq .State "open"}}blue{{else}}warn{{end}}">{{.State}}</span></td>
+        </tr>
+      {{else}}<tr><td colspan="8" class="empty">No connections yet.</td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  {{end}}
+  <div class="pager">
+    <span>{{if .Before}}<a href="{{.FirstURL}}">Newest</a>{{end}}</span>
+    <span>{{if .NextBefore}}<a href="{{.NextURL}}">Older</a>{{end}}</span>
+  </div>
+</section>
 </div>
 <dialog id="dlg" aria-label="Message details"><div id="dlg-content"></div></dialog>
 <script>
@@ -655,7 +597,7 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
   var dlg = document.getElementById("dlg"), content = document.getElementById("dlg-content");
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-frame]");
-    if (b) { fetch("/frame/" + b.dataset.frame).then(function (r) { return r.text(); }).then(function (t) { content.innerHTML = t; dlg.showModal(); }); return; }
+    if (b) { fetch("/frame/" + b.dataset.frame{{if .Private}} + "?privacy=1"{{end}}).then(function (r) { return r.text(); }).then(function (t) { content.innerHTML = t; dlg.showModal(); }); return; }
     var c = e.target.closest("[data-copy]");
     if (c) { var el = document.getElementById(c.dataset.copy); if (el && navigator.clipboard) navigator.clipboard.writeText(el.textContent); return; }
     if (e.target.closest("[data-close]") || e.target === dlg) dlg.close();

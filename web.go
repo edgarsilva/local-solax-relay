@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/url"
 	"regexp"
 	"sort"
 	"strconv"
@@ -32,6 +33,7 @@ const (
 	recentWindow   = 24 * time.Hour
 	recentRows     = 20
 	connPageRows   = 60
+	listPageRows   = 50
 	chartStartHour = 6
 	chartEndHour   = 19
 	chartW         = 640
@@ -97,6 +99,8 @@ func NewWeb(store *Store, names map[string]string, loc *time.Location, ctl Cloud
 	mux.HandleFunc("GET /inverter/{ip}", w.inverterDetail)
 	mux.HandleFunc("GET /api/series", w.apiSeries)
 	mux.HandleFunc("GET /shapes", w.shapes)
+	mux.HandleFunc("GET /messages", w.messages)
+	mux.HandleFunc("GET /connections", w.connections)
 	assets, _ := fs.Sub(webFS, "web")
 	mux.Handle("GET /favicon.svg", w.cached(http.FileServerFS(assets)))
 	fonts, _ := fs.Sub(webFS, "web/fonts")
@@ -559,6 +563,90 @@ func (w *Web) conn(rw http.ResponseWriter, r *http.Request) {
 	}
 	v, err := w.load(id, "all", w.private(r))
 	w.render(rw, r, "index.html", v, err)
+}
+
+type listView struct {
+	Title       string
+	Lede        string
+	Kind        string
+	Filter      string
+	ConnID      int64
+	Private     bool
+	Frames      []FrameRow
+	Conns       []ConnRow
+	Before      int64
+	NextBefore  int64
+	MessagesURL string
+	AllURL      string
+	FirstURL    string
+	NextURL     string
+}
+
+func listURL(path, filter string, connID, before int64, private bool) string {
+	q := url.Values{}
+	if filter == "all" {
+		q.Set("f", "all")
+	}
+	if connID > 0 {
+		q.Set("conn", strconv.FormatInt(connID, 10))
+	}
+	if before > 0 {
+		q.Set("before", strconv.FormatInt(before, 10))
+	}
+	if private {
+		q.Set("privacy", "1")
+	}
+	if len(q) == 0 {
+		return path
+	}
+	return path + "?" + q.Encode()
+}
+
+func beforeOf(r *http.Request) int64 {
+	n, _ := strconv.ParseInt(r.URL.Query().Get("before"), 10, 64)
+	if n < 0 {
+		return 0
+	}
+	return n
+}
+
+func (w *Web) messages(rw http.ResponseWriter, r *http.Request) {
+	filter := filterOf(r)
+	connID, _ := strconv.ParseInt(r.URL.Query().Get("conn"), 10, 64)
+	before := beforeOf(r)
+	private := w.private(r)
+	frames, err := w.store.FramesBefore(connID, before, listPageRows+1, filter != "all")
+	v := listView{Title: "All messages", Kind: "messages", Filter: filter, ConnID: connID, Private: private, Before: before,
+		Lede:        "Every stored MQTT message, newest first. The relay keeps non-telemetry messages for the retention period set with the retain flag.",
+		MessagesURL: listURL("/messages", "messages", connID, 0, private), AllURL: listURL("/messages", "all", connID, 0, private),
+		FirstURL: listURL("/messages", filter, connID, 0, private)}
+	if filter == "all" {
+		v.Title = "All frames"
+		v.Lede = "Every stored frame, including packets that are not MQTT messages, newest first."
+	}
+	if len(frames) > listPageRows {
+		frames = frames[:listPageRows]
+		v.NextBefore = frames[len(frames)-1].ID
+		v.NextURL = listURL("/messages", filter, connID, v.NextBefore, private)
+	}
+	v.Frames = frames
+	w.render(rw, r, "list.html", v, err)
+}
+
+func (w *Web) connections(rw http.ResponseWriter, r *http.Request) {
+	before := beforeOf(r)
+	private := w.private(r)
+	conns, err := w.store.ConnsBefore(before, listPageRows+1)
+	v := listView{Title: "All connections", Kind: "connections", Private: private, Before: before,
+		Lede:     "Every stored connection, newest first. Open one to see its frames.",
+		FirstURL: listURL("/connections", "", 0, 0, private)}
+	if len(conns) > listPageRows {
+		conns = conns[:listPageRows]
+		v.NextBefore = conns[len(conns)-1].ID
+		v.NextURL = listURL("/connections", "", 0, v.NextBefore, private)
+	}
+	v.Conns = conns
+	w.render(rw, r, "list.html", v, err)
 }
 
 func (w *Web) fragment(rw http.ResponseWriter, r *http.Request) {

@@ -88,8 +88,8 @@ To go back, switch the card off. If the relay is down, remove the DNS rewrite an
 | Right now | total AC power, energy today, chart of today in 5-minute steps |
 | Inverters | power, grid voltage, frequency, temperature, energy today, mode, age of the last frame, the cloud switch |
 | How the data travels | the path of the data, with the power of the forwarded and the local inverters |
-| Messages | the latest 20 MQTT messages of the last 24 hours; **View** opens the decoded values, JSON, hex and the packet dump  Click the title to hide the list. |
-| Connections | the latest 20 connections of the last 24 hours (open by default, click the title to hide); open one to see its latest 60 frames |
+| Messages | the latest 20 MQTT messages of the last 24 hours (**See all messages** opens the full history, 50 per page); **View** opens the decoded values, JSON, hex and the packet dump. Click the title to hide the list |
+| Connections | the latest 20 connections of the last 24 hours (**See all connections** opens the full history, 50 per page; open by default, click the title to hide); open one to see its latest 60 frames |
 | Eye button | hides IP addresses and serial numbers (and the hex dumps) in the page, for screenshots; the JSON API is not changed |
 | Frame shapes (`/shapes`) | one row per kind of frame ever seen: direction, type, topic, sizes, count |
 

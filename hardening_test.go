@@ -2,9 +2,11 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -275,5 +277,76 @@ func TestInverterDetailPage(t *testing.T) {
 	_, page := get("/?privacy=1", false)
 	if !strings.Contains(page, `data-inv="192.0.2.101"`) {
 		t.Error("details button lost its address in privacy mode")
+	}
+}
+
+func TestHistoryPages(t *testing.T) {
+	store, err := OpenStore(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	var first int64
+	for i := 0; i < 3; i++ {
+		id, _ := store.NewConn("192.0.2.101", 8883)
+		if i == 0 {
+			first = id
+		}
+	}
+	for i := 0; i < 120; i++ {
+		p := []byte(fmt.Sprintf("n%03d", i))
+		store.AddFrame(first, "up", Frame{Data: p, Summary: "m", Topic: "loc/sup", Payload: p})
+	}
+	h, _ := NewWeb(store, map[string]string{"192.0.2.101": "Roof-East"}, nil, &fakeCtl{set: map[string]bool{}})
+	get := func(path string) (int, string) {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		return rec.Code, rec.Body.String()
+	}
+	seen := map[string]bool{}
+	path := "/messages"
+	pages := 0
+	for path != "" {
+		code, body := get(path)
+		if code != 200 {
+			t.Fatalf("%s: %d", path, code)
+		}
+		pages++
+		for _, m := range regexp.MustCompile(`n\d{3}`).FindAllString(body, -1) {
+			if seen[m] {
+				t.Fatalf("%s seen twice", m)
+			}
+			seen[m] = true
+		}
+		next := regexp.MustCompile(`<a href="([^"]+)">Older</a>`).FindStringSubmatch(body)
+		path = ""
+		if next != nil {
+			path = strings.ReplaceAll(next[1], "&amp;", "&")
+		}
+	}
+	if len(seen) != 120 || pages != 3 {
+		t.Errorf("messages: %d seen over %d pages", len(seen), pages)
+	}
+	_, all := get("/messages?f=all")
+	if !strings.Contains(all, "All frames") {
+		t.Error("all frames page has no title")
+	}
+	_, conns := get("/connections")
+	if strings.Count(conns, `href="/conn/`) != 3 || strings.Contains(conns, ">Older<") {
+		t.Errorf("connections page: %d rows", strings.Count(conns, `href="/conn/`))
+	}
+	_, private := get("/messages?privacy=1")
+	if strings.Contains(private, "Roof-East") || strings.Contains(private, "192.0.2.101") {
+		t.Error("message history leaks in privacy mode")
+	}
+	if !strings.Contains(private, "privacy=1") {
+		t.Error("privacy mode lost in the older link")
+	}
+	_, home := get("/?privacy=1")
+	if !strings.Contains(home, `href="/messages?privacy=1"`) || !strings.Contains(home, `href="/connections?privacy=1"`) {
+		t.Error("dashboard history links lose privacy mode")
+	}
+	if code, _ := get("/messages?before=abc"); code != 200 {
+		t.Errorf("bad before value: %d", code)
 	}
 }
