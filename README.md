@@ -20,16 +20,27 @@ This is an unofficial tool for your own devices on your own network. It is not a
 
 - A Linux host (a small VM or LXC is enough) in the same network as the inverters, or one they can reach. It needs 512 MB RAM and a fixed IP address.
 - A DNS server that can answer one name differently for chosen clients (AdGuard Home, Pi-hole, dnsmasq, UniFi, and others).
-- Go 1.27 or newer to build (see `go.mod`) (the binary has no other dependencies).
+- Go 1.27 or newer, only if you build from source (see `go.mod`). The binary has no other dependencies.
 - Ports 1883, 8883 and 443 free on the host, and 8080 for the dashboard.
 
 ## Quick start
 
-1. **Build**
+1. **Get the binary.** Download it from the [latest release](https://github.com/edgarsilva/local-solax-relay/releases/latest) (`linux-amd64` or `linux-arm64`) and check it against the checksum file:
+
+   ```
+   curl -LO https://github.com/edgarsilva/local-solax-relay/releases/latest/download/solax-relay-linux-amd64
+   curl -LO https://github.com/edgarsilva/local-solax-relay/releases/latest/download/SHA256SUMS
+   sha256sum --ignore-missing -c SHA256SUMS
+   mv solax-relay-linux-amd64 solax-relay && chmod +x solax-relay
+   ```
+
+   Or build it from source:
 
    ```
    CGO_ENABLED=0 go build -trimpath -o solax-relay .
    ```
+
+   `make release` builds both release binaries and the checksum file into `dist/`.
 
 2. **Run** (as root, or give the binary `CAP_NET_BIND_SERVICE`). Create a login first; the dashboard shows every message your inverters send:
 
@@ -263,12 +274,6 @@ With systemd, put the variables in `/etc/default/solax-relay` and run `chmod 600
 ### Grafana dashboard
 
 `observability/grafana/dashboards/solax_relay.json` is a ready dashboard: total power, energy today and lifetime, power by inverter and by panel input, grid voltage, frequency and current, panel voltage and current, temperature, and the health of the relay. It reads a Prometheus data source with the uid `prometheus`, which is the default in `grafana/otel-lgtm`. Import it in Grafana under Dashboards, New, Import. For a stack you start yourself, `observability/grafana/provisioning/solax-relay.yaml` loads it from a mounted folder.
-
-## Coming soon
-
-- **Logs for Loki.** The messages as logs, next to the metrics.
-
-Until then, use the JSON API as shown above.
 
 ## Run it with Docker
 

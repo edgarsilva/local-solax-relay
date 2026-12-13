@@ -7,3 +7,4 @@
 *.bak*
 web-auth
 /bin/
+/dist/

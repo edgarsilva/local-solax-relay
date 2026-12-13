@@ -33,6 +33,13 @@ build: ## Build the static binary into bin/
 	@echo "📦 Building"
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o $(BIN) .
 
+release: ## Build static binaries for linux amd64 and arm64 with checksums into dist/
+	@echo "📦 Building release binaries"
+	rm -rf dist && mkdir dist
+	for arch in amd64 arm64; do CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go build -trimpath -ldflags "-s -w" -o dist/solax-relay-linux-$$arch . || exit 1; done
+	cd dist && sha256sum solax-relay-linux-* > SHA256SUMS
+	@cat dist/SHA256SUMS
+
 run: ## Run the relay from source (set DB_PATH, WEB and FLAGS if needed)
 	@echo "👟 Running relay..."
 	go run . -db $(DB_PATH) -web $(WEB) $(FLAGS)
@@ -62,11 +69,11 @@ up: ## Start the relay in Docker in the background (needs a web-auth file)
 	docker compose up -d --build
 
 down: ## Stop the relay in Docker
-	Stop the relay in Docker
+	docker compose down
 
 logs: ## Show the relay logs as they arrive
 	docker compose logs -f
 
 ##@ Cleanup
 clean: ## Remove build artifacts
-	rm -rf bin
+	rm -rf bin dist
