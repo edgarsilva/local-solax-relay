@@ -8,6 +8,7 @@ import (
 	"os"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	paho "github.com/eclipse/paho.mqtt.golang"
@@ -290,39 +291,47 @@ func (p *MQTTPublisher) publishAll() error {
 	if err != nil {
 		return err
 	}
+	var first error
 	for _, t := range list {
-		p.mu.Lock()
-		needDiscovery := !p.discovered[t.Serial]
-		seen := p.lastFrame[t.Serial] == t.FrameID
-		p.mu.Unlock()
-		if needDiscovery {
-			msgs, err := p.cfg.discovery(t)
-			if err != nil {
-				return err
-			}
-			for _, m := range msgs {
-				if err := p.send.Publish(m.Topic, true, m.Payload); err != nil {
-					return err
-				}
-			}
-			p.mu.Lock()
-			p.discovered[t.Serial] = true
-			p.mu.Unlock()
+		if err := p.publishOne(t); err != nil && first == nil {
+			first = err
 		}
-		if seen || t.AgeSec > freshSeconds {
-			continue
-		}
-		b, err := json.Marshal(newMQTTState(t))
+	}
+	return first
+}
+
+func (p *MQTTPublisher) publishOne(t Telemetry) error {
+	p.mu.Lock()
+	needDiscovery := !p.discovered[t.Serial]
+	seen := p.lastFrame[t.Serial] == t.FrameID
+	p.mu.Unlock()
+	if needDiscovery {
+		msgs, err := p.cfg.discovery(t)
 		if err != nil {
 			return err
 		}
-		if err := p.send.Publish(p.cfg.stateTopic(t.Serial), true, b); err != nil {
-			return err
+		for _, m := range msgs {
+			if err := p.send.Publish(m.Topic, true, m.Payload); err != nil {
+				return err
+			}
 		}
 		p.mu.Lock()
-		p.lastFrame[t.Serial] = t.FrameID
+		p.discovered[t.Serial] = true
 		p.mu.Unlock()
 	}
+	if seen || t.AgeSec > freshSeconds {
+		return nil
+	}
+	b, err := json.Marshal(newMQTTState(t))
+	if err != nil {
+		return err
+	}
+	if err := p.send.Publish(p.cfg.stateTopic(t.Serial), true, b); err != nil {
+		return err
+	}
+	p.mu.Lock()
+	p.lastFrame[t.Serial] = t.FrameID
+	p.mu.Unlock()
 	return nil
 }
 
@@ -334,7 +343,10 @@ func (p *MQTTPublisher) Shutdown() {
 	p.send.Disconnect()
 }
 
-type pahoSender struct{ client paho.Client }
+type pahoSender struct {
+	client paho.Client
+	closed atomic.Bool
+}
 
 func (s *pahoSender) Publish(topic string, retain bool, payload []byte) error {
 	tok := s.client.Publish(topic, 1, retain, payload)
@@ -344,9 +356,13 @@ func (s *pahoSender) Publish(topic string, retain bool, payload []byte) error {
 	return tok.Error()
 }
 
-func (s *pahoSender) Disconnect() { s.client.Disconnect(250) }
+func (s *pahoSender) Disconnect() {
+	s.closed.Store(true)
+	s.client.Disconnect(250)
+}
 
 func newPahoSender(cfg MQTTConfig, onConnect func(), onStatus func(string)) (*pahoSender, error) {
+	sender := &pahoSender{}
 	host, _ := os.Hostname()
 	opts := paho.NewClientOptions().
 		AddBroker(cfg.Broker).
@@ -359,6 +375,10 @@ func newPahoSender(cfg MQTTConfig, onConnect func(), onStatus func(string)) (*pa
 		SetKeepAlive(60*time.Second).
 		SetWill(cfg.statusTopic(), mqttPayloadOffline, 1, true)
 	opts.SetOnConnectHandler(func(c paho.Client) {
+		if sender.closed.Load() {
+			c.Disconnect(0)
+			return
+		}
 		log.Printf("mqtt connected to %s", cfg.Broker)
 		onStatus("connected")
 		c.Publish(cfg.statusTopic(), 1, true, mqttPayloadOnline)
@@ -368,7 +388,8 @@ func newPahoSender(cfg MQTTConfig, onConnect func(), onStatus func(string)) (*pa
 		log.Printf("mqtt connection lost: %v", err)
 		onStatus("connection lost: " + err.Error())
 	})
-	return &pahoSender{client: paho.NewClient(opts)}, nil
+	sender.client = paho.NewClient(opts)
+	return sender, nil
 }
 
 // StartMQTT connects to the broker in the background and publishes the

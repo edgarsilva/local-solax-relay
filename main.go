@@ -29,6 +29,23 @@ func loopbackAddr(addr string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+// LoopbackHostOnly rejects requests whose Host header is not a loopback name,
+// so a web page cannot reach a loopback-only dashboard through DNS rebinding.
+func LoopbackHostOnly(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if hh, _, err := net.SplitHostPort(r.Host); err == nil {
+			host = hh
+		}
+		host = strings.Trim(host, "[]")
+		if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+			http.Error(rw, "forbidden host", http.StatusForbidden)
+			return
+		}
+		h.ServeHTTP(rw, r)
+	})
+}
+
 func parsePorts(s string) ([]int, error) {
 	var out []int
 	for _, p := range strings.Split(s, ",") {
@@ -198,6 +215,9 @@ func main() {
 	defer exports.Shutdown()
 	if *webAuth == "" && !loopbackAddr(*webAddr) {
 		log.Fatalf("web: %s is not a loopback address; set -web-auth-file or listen on 127.0.0.1", *webAddr)
+	}
+	if *webAuth == "" {
+		handler = LoopbackHostOnly(handler)
 	}
 	if *webAuth != "" {
 		user, pass, err := readAuthFile(*webAuth)

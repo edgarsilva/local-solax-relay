@@ -987,21 +987,17 @@ func (w *Web) saveMQTT(rw http.ResponseWriter, r *http.Request) {
 		http.Error(rw, "bad form", http.StatusBadRequest)
 		return
 	}
-	var cur MQTTSettings
-	if _, err := w.store.loadSetting(settingMQTT, &cur); err != nil {
-		log.Printf("settings: %v", err)
-		http.Error(rw, "internal error", http.StatusInternalServerError)
-		return
-	}
-	next := MQTTSettings{
-		Enabled:         r.PostForm.Get("enabled") == "1",
-		Broker:          strings.TrimSpace(r.PostForm.Get("broker")),
-		User:            strings.TrimSpace(r.PostForm.Get("user")),
-		Password:        keepIfEmpty(r, "password", "clear_password", cur.Password),
-		Prefix:          strings.TrimSpace(r.PostForm.Get("prefix")),
-		DiscoveryPrefix: strings.TrimSpace(r.PostForm.Get("discovery_prefix")),
-	}
-	w.settingsRedirect(rw, r, "mqtt", w.exp.ApplyMQTT(next))
+	err := w.exp.UpdateMQTT(func(cur MQTTSettings) MQTTSettings {
+		return MQTTSettings{
+			Enabled:         r.PostForm.Get("enabled") == "1",
+			Broker:          strings.TrimSpace(r.PostForm.Get("broker")),
+			User:            strings.TrimSpace(r.PostForm.Get("user")),
+			Password:        keepIfEmpty(r, "password", "clear_password", cur.Password),
+			Prefix:          strings.TrimSpace(r.PostForm.Get("prefix")),
+			DiscoveryPrefix: strings.TrimSpace(r.PostForm.Get("discovery_prefix")),
+		}
+	})
+	w.settingsRedirect(rw, r, "mqtt", err)
 }
 
 func (w *Web) saveOTLP(rw http.ResponseWriter, r *http.Request) {
@@ -1014,16 +1010,12 @@ func (w *Web) saveOTLP(rw http.ResponseWriter, r *http.Request) {
 		http.Error(rw, "bad form", http.StatusBadRequest)
 		return
 	}
-	var cur OTLPSettings
-	if _, err := w.store.loadSetting(settingOTLP, &cur); err != nil {
-		log.Printf("settings: %v", err)
-		http.Error(rw, "internal error", http.StatusInternalServerError)
-		return
-	}
-	next := OTLPSettings{
-		Enabled:  r.PostForm.Get("enabled") == "1",
-		Endpoint: strings.TrimSpace(r.PostForm.Get("endpoint")),
-		Headers:  keepIfEmpty(r, "headers", "clear_headers", cur.Headers),
-	}
-	w.settingsRedirect(rw, r, "otlp", w.exp.ApplyOTLP(next))
+	err := w.exp.UpdateOTLP(func(cur OTLPSettings) OTLPSettings {
+		return OTLPSettings{
+			Enabled:  r.PostForm.Get("enabled") == "1",
+			Endpoint: strings.TrimSpace(r.PostForm.Get("endpoint")),
+			Headers:  keepIfEmpty(r, "headers", "clear_headers", cur.Headers),
+		}
+	})
+	w.settingsRedirect(rw, r, "otlp", err)
 }

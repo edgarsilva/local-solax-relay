@@ -147,3 +147,14 @@ func TestParseTelemetryRejectsOthers(t *testing.T) {
 		}
 	}
 }
+
+func TestParseTelemetryRejectsOddSerial(t *testing.T) {
+	for _, s := range []string{"+", "a/b", "#", "ab cd"} {
+		f, _ := hex.DecodeString(fourPanelFrame)
+		copy(f[8:22], make([]byte, 14))
+		copy(f[8:], s)
+		if _, ok := ParseTelemetry(f); ok {
+			t.Errorf("serial %q accepted", s)
+		}
+	}
+}

@@ -100,6 +100,9 @@ func ParseTelemetry(payload []byte) (Telemetry, bool) {
 		return t, false
 	}
 	t.Serial = strings.TrimRight(string(payload[8:22]), "\x00")
+	if !validSerial(t.Serial) {
+		return t, false
+	}
 	data := payload[telemetryDataStart : len(payload)-2]
 	for i := 0; i+1 < len(data); i += 2 {
 		t.Words = append(t.Words, int(binary.LittleEndian.Uint16(data[i:])))
@@ -153,4 +156,16 @@ func FrameChecksumOK(frame []byte) bool {
 		}
 	}
 	return crc == binary.BigEndian.Uint16(frame[len(frame)-2:])
+}
+
+func validSerial(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z') {
+			return false
+		}
+	}
+	return true
 }

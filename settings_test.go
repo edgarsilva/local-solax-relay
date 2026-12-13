@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -259,4 +260,54 @@ func TestSettingsOTLPPostsToMetricsPath(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("collector got no export")
 	}
+}
+
+func TestSettingsRejectUserinfoWithoutEcho(t *testing.T) {
+	w, _, _ := newSettingsFixture(t)
+	for _, path := range []string{"/settings/mqtt", "/settings/otlp"} {
+		form := url.Values{"enabled": {"1"}, "broker": {"tcp://u:hunter2@h:1"}, "endpoint": {"http://u:hunter2@h:4318"}}
+		loc := post(w, path, form).Header().Get("Location")
+		if !strings.Contains(loc, "error=") || strings.Contains(loc, "hunter2") {
+			t.Errorf("%s: %s", path, loc)
+		}
+	}
+}
+
+func TestLoopbackHostOnly(t *testing.T) {
+	h := LoopbackHostOnly(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {}))
+	for host, want := range map[string]int{"127.0.0.1:8080": 200, "localhost:8080": 200, "[::1]:8080": 200, "localhost": 200, "evil.example.com:8080": 403, "10.0.40.250:8080": 403} {
+		req := httptest.NewRequest("GET", "/", nil)
+		req.Host = host
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Errorf("%s: %d, want %d", host, rec.Code, want)
+		}
+	}
+}
+
+func TestPublishAllContinuesAfterOneInverterFails(t *testing.T) {
+	a, b := mqttTestInverter(), mqttTestInverter()
+	b.Serial = "SX0000TEST001B"
+	send := &failOnSender{bad: "SX0000TEST001A"}
+	p := &MQTTPublisher{cfg: mqttTestConfig, send: send, source: func() ([]Telemetry, error) { return []Telemetry{a, b}, nil }}
+	p.reset()
+	if err := p.publishAll(); err == nil {
+		t.Error("error not returned")
+	}
+	if send.last("solax-relay/SX0000TEST001B/state") == nil {
+		t.Error("second inverter was not published")
+	}
+}
+
+type failOnSender struct {
+	fakeSender
+	bad string
+}
+
+func (f *failOnSender) Publish(topic string, retain bool, payload []byte) error {
+	if strings.Contains(topic, f.bad) {
+		return errors.New("rejected")
+	}
+	return f.fakeSender.Publish(topic, retain, payload)
 }

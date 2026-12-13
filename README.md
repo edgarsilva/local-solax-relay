@@ -158,7 +158,7 @@ The cog button at the top right of every page opens `/settings`. It has one sect
 - **OpenTelemetry and Grafana:** the collector address and optional headers. The section shows the result of the last export.
 - **Prometheus and JSON API:** always on, with the address to use.
 
-A saved change starts at once, without a restart. The relay keeps the password and the headers in its database and never shows them again. Leave the field empty to keep the saved value. If you start the relay with `-mqtt` or `OTEL_EXPORTER_OTLP_ENDPOINT`, that section is read-only and says where the value comes from. If you use `-web-auth-file`, the page needs the same login as the dashboard.
+A saved change starts at once, without a restart. The relay keeps the password and the headers in its database and never shows them again. Leave the field empty to keep the saved value. If you start the relay with `-mqtt` or `OTEL_EXPORTER_OTLP_ENDPOINT`, that section is read-only and says where the value comes from. If you use `-web-auth-file`, the page needs the same login as the dashboard. The dashboard uses plain HTTP, so the login and the settings you type can be read on your network. Put it behind a TLS proxy if other people use that network. Without `-web-auth-file` the relay answers only to loopback host names.
 
 ## MQTT and Home Assistant
 

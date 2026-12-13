@@ -72,7 +72,10 @@ func (m MQTTSettings) config() MQTTConfig {
 func validURL(raw string, schemes ...string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
-		return fmt.Errorf("%q is not a valid address", raw)
+		return errors.New("the address is not valid")
+	}
+	if u.User != nil {
+		return errors.New("do not put a user or password in the address; use the user and password fields")
 	}
 	for _, s := range schemes {
 		if u.Scheme == s {
@@ -84,7 +87,7 @@ func validURL(raw string, schemes ...string) error {
 
 func validTopicPrefix(p string) error {
 	if strings.ContainsAny(p, "+#\x00") || strings.Contains(p, "//") {
-		return fmt.Errorf("%q is not a valid topic prefix", p)
+		return errors.New("the topic prefix is not valid")
 	}
 	return nil
 }
@@ -237,6 +240,22 @@ func otlpMetricsURL(endpoint string) string {
 func (e *Exports) ApplyMQTT(m MQTTSettings) error {
 	e.applyMu.Lock()
 	defer e.applyMu.Unlock()
+	return e.applyMQTT(m)
+}
+
+// UpdateMQTT builds the next settings from the saved ones and applies them in
+// one step.
+func (e *Exports) UpdateMQTT(next func(cur MQTTSettings) MQTTSettings) error {
+	e.applyMu.Lock()
+	defer e.applyMu.Unlock()
+	var cur MQTTSettings
+	if _, err := e.store.loadSetting(settingMQTT, &cur); err != nil {
+		return err
+	}
+	return e.applyMQTT(next(cur))
+}
+
+func (e *Exports) applyMQTT(m MQTTSettings) error {
 	e.mu.Lock()
 	by, old := e.mqttBy, e.mqtt
 	e.mu.Unlock()
@@ -278,6 +297,22 @@ func stopOTLP(x *OTLPExporter) {
 func (e *Exports) ApplyOTLP(o OTLPSettings) error {
 	e.applyMu.Lock()
 	defer e.applyMu.Unlock()
+	return e.applyOTLP(o)
+}
+
+// UpdateOTLP builds the next settings from the saved ones and applies them in
+// one step.
+func (e *Exports) UpdateOTLP(next func(cur OTLPSettings) OTLPSettings) error {
+	e.applyMu.Lock()
+	defer e.applyMu.Unlock()
+	var cur OTLPSettings
+	if _, err := e.store.loadSetting(settingOTLP, &cur); err != nil {
+		return err
+	}
+	return e.applyOTLP(next(cur))
+}
+
+func (e *Exports) applyOTLP(o OTLPSettings) error {
 	e.mu.Lock()
 	by, old := e.otlpBy, e.otlp
 	e.mu.Unlock()
