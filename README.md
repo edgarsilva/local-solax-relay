@@ -158,11 +158,30 @@ The cog button at the top right of every page opens `/settings`. It has one sect
 - **OpenTelemetry and Grafana:** the collector address and optional headers. The section shows the result of the last export.
 - **Prometheus and JSON API:** always on, with the address to use.
 
+![The settings page with MQTT and OpenTelemetry set up](docs/screenshots/settings.png)
+
 A saved change starts at once, without a restart. The relay keeps the password and the headers in its database and never shows them again. Leave the field empty to keep the saved value. If you start the relay with `-mqtt` or `OTEL_EXPORTER_OTLP_ENDPOINT`, that section is read-only and says where the value comes from. If you use `-web-auth-file`, the page needs the same login as the dashboard. The dashboard uses plain HTTP, so the login and the settings you type can be read on your network. Put it behind a TLS proxy if other people use that network. Without `-web-auth-file` the relay answers only to loopback host names.
 
 ## MQTT and Home Assistant
 
 The relay can publish every live frame to your own MQTT broker, with Home Assistant discovery. Each inverter shows up as a device with its sensors, without any YAML.
+
+Create a separate broker user for the relay. With the Mosquitto add-on of Home Assistant, that is a Home Assistant user.
+
+### Set it up in the dashboard
+
+1. Click the cog button at the top right and find **MQTT and Home Assistant**.
+2. Tick **Publish to MQTT**.
+3. Type the **Broker address**, for example `tcp://192.0.2.10:1883`, and the **User** and **Password** of the broker user you made for the relay.
+4. Leave the two prefixes empty to use `solax-relay` and `homeassistant`. Change them only if your broker or Home Assistant uses other prefixes.
+5. Click **Save MQTT**. The status line shows `connecting`, then `connected`, and `connected, last publish` with the time after the next live frame. A wrong address or login shows `cannot connect:` with the reason.
+6. In Home Assistant, open Settings, Devices & services, MQTT. Each inverter shows up as a device.
+
+![The MQTT and Home Assistant settings, connected to the broker](docs/screenshots/settings-mqtt.png)
+
+The password is saved in the relay database and is never shown again. To change another field, leave the password empty. To remove it, tick **Remove the saved password**.
+
+### Set it up with flags
 
 | Flag | Meaning |
 |---|---|
@@ -171,9 +190,9 @@ The relay can publish every live frame to your own MQTT broker, with Home Assist
 | `-mqtt-prefix` | prefix of the state topics, default `solax-relay` |
 | `-mqtt-discovery-prefix` | Home Assistant discovery prefix, default `homeassistant` |
 
-Create a separate broker user for the relay. With the Mosquitto add-on of Home Assistant, that is a Home Assistant user. Keep the login file readable only by root and the relay user.
+Keep the login file readable only by root and the relay user.
 
-Topics:
+### Topics
 
 - `solax-relay/status` is `online` while the relay runs. The broker sets it to `offline` if the relay stops (last will).
 - `solax-relay/<serial>/state` is the retained JSON of one inverter, sent after each live frame: AC values, temperature, energy, rated power, firmware versions, cloud-cut state and a `channels` object with the values of each panel input.
@@ -215,7 +234,22 @@ scrape_configs:
 
 ### Push to an OpenTelemetry collector (Grafana LGTM)
 
-The relay can also push its metrics by itself, with OTLP over HTTP. It exports right after each live frame is stored (the inverters report every 5 minutes, and the three frames of a round arrive within seconds, so you get one export per round) and once every 5 minutes as a heartbeat. The export is off until you set the standard OpenTelemetry variables:
+The relay can also push its metrics by itself, with OTLP over HTTP. It exports right after each live frame is stored (the inverters report every 5 minutes, and the three frames of a round arrive within seconds, so you get one export per round) and once every 5 minutes as a heartbeat. The export is off until you set it up in the dashboard or with the standard OpenTelemetry variables.
+
+#### Set it up in the dashboard
+
+1. Click the cog button at the top right and find **OpenTelemetry and Grafana**.
+2. Tick **Push to OpenTelemetry**.
+3. Type the **Collector address** (OTLP over HTTP, port 4318 by default), for example `http://192.0.2.20:4318`.
+4. If the collector needs a login, type the **Headers**, for example `Authorization=Basic <base64 of user:password>`. Leave the field empty if it does not.
+5. Click **Save OpenTelemetry**. The status line shows `waiting for the next frame`, then `last export ok` with the time after the next live frame. If the collector cannot be reached, it shows `export failed:` with the reason.
+
+![The OpenTelemetry and Grafana settings after a successful export](docs/screenshots/settings-otlp.png)
+
+The headers are saved in the relay database and are never shown again. Leave the field empty to keep them.
+
+#### Set it up with variables
+
 
 | Variable | Meaning |
 |---|---|
