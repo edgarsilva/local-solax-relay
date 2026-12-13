@@ -46,7 +46,7 @@ Time reply payload. The date and time fields are local time of the site, `utc` i
 | w21, w22 | temperature, °C | plausible |
 | w27-w30 | energy today per input, ×0.1 kWh (sum equals w20) | verified |
 | w31, w33, w35, w37 | lifetime energy per input, ×0.1 kWh, each a 32-bit value (sum equals w18-w19) | verified |
-| w17 | 2 in every frame where the cloud shows "NormalMode" (20 of 20 report rows) | tentative: run mode; other values not seen yet |
+| w17 | run mode: 0 = WaitMode, 1 = CheckMode, 2 = NormalMode; other values not seen | verified against the "Inverter status" column of the SolaXCloud daily report (3 inverters on one morning: the wait period at about 07:20-07:30 and, on one inverter, the check period at 07:30-07:35 match the frames; CheckMode was seen once) |
 | w0, w23, w26 | constants or flags | not decoded |
 
 Inputs without a panel report 0 in all their words. AC power is about 0.97 × the sum of the DC input powers.
