@@ -18,13 +18,18 @@ const maxStoredFrame = 64 * 1024
 type Store struct {
 	db     *sql.DB
 	rdb    *sql.DB
-	onLive atomic.Pointer[func()]
+	onLive atomic.Pointer[[]func()]
 }
 
-// OnLiveFrame sets a function called after every live telemetry frame is
-// stored. It must return quickly.
+// OnLiveFrame adds a function called after every live telemetry frame is
+// stored. It must return quickly. Call it before frames arrive.
 func (s *Store) OnLiveFrame(fn func()) {
-	s.onLive.Store(&fn)
+	var next []func()
+	if cur := s.onLive.Load(); cur != nil {
+		next = append(next, *cur...)
+	}
+	next = append(next, fn)
+	s.onLive.Store(&next)
 }
 
 // Connection states.
@@ -249,8 +254,10 @@ func (s *Store) AddFrameAt(connID int64, dir string, f Frame, at time.Time) erro
 	_, err := s.db.Exec(`INSERT INTO frames(conn_id, ts_ms, dir, size, summary, data, topic, payload_len) VALUES(?,?,?,?,?,?,?,?)`,
 		connID, ms(at), dir, size, f.Summary, data, f.Topic, plen)
 	if err == nil && dir == "up" && plen == telemetryLen && strings.HasPrefix(f.Topic, "loc/tsp/") {
-		if fn := s.onLive.Load(); fn != nil {
-			(*fn)()
+		if fns := s.onLive.Load(); fns != nil {
+			for _, fn := range *fns {
+				fn()
+			}
 		}
 	}
 	return err

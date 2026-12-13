@@ -359,6 +359,12 @@ type view struct {
 	Now       time.Time
 }
 
+// Inverters returns the latest live values of every inverter, with names and
+// the cloud switch state.
+func (w *Web) Inverters() ([]Telemetry, error) {
+	return w.inverters()
+}
+
 func (w *Web) inverters() ([]Telemetry, error) {
 	list, err := w.store.LatestTelemetry()
 	if err != nil {

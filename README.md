@@ -150,6 +150,27 @@ sensor:
 
 Use `value_json.energy_today_kwh` for the energy of the day (`device_class: energy`, `unit_of_measurement: kWh`, `state_class: total_increasing`). The inverters send new values every 5 minutes, so a shorter `scan_interval` adds nothing.
 
+## MQTT and Home Assistant
+
+The relay can publish every live frame to your own MQTT broker, with Home Assistant discovery. Each inverter shows up as a device with its sensors, without any YAML.
+
+| Flag | Meaning |
+|---|---|
+| `-mqtt tcp://host:1883` | broker address. Setting it turns the publisher on |
+| `-mqtt-auth-file` | file with `user:password`, in the same format as `-web-auth-file` |
+| `-mqtt-prefix` | prefix of the state topics, default `solax-relay` |
+| `-mqtt-discovery-prefix` | Home Assistant discovery prefix, default `homeassistant` |
+
+Create a separate broker user for the relay. With the Mosquitto add-on of Home Assistant, that is a Home Assistant user. Keep the login file readable only by root and the relay user.
+
+Topics:
+
+- `solax-relay/status` is `online` while the relay runs. The broker sets it to `offline` if the relay stops (last will).
+- `solax-relay/<serial>/state` is the retained JSON of one inverter, sent after each live frame: AC values, temperature, energy, rated power, firmware versions, cloud-cut state and a `channels` object with the values of each panel input.
+- `homeassistant/<type>/solax_<serial>_<key>/config` are the retained discovery messages: AC power, grid voltage, current and frequency, two temperatures, energy today and total, the five values of each panel input and a diagnostic "Cloud cut" sensor.
+
+Power, voltage, current, frequency and temperature expire after 11 minutes, so Home Assistant shows them as unavailable at night. The energy sensors use `total_increasing`, so they work in the Home Assistant Energy dashboard. When the connection to the broker drops, the relay reconnects and publishes everything again. A slow or unreachable broker never blocks the inverters.
+
 ## Prometheus and Grafana
 
 `GET /metrics` serves Prometheus text format behind the same login. Every metric has the labels `serial` and `name`. Panel inputs also have `input` (1 to 4).
@@ -201,7 +222,6 @@ With systemd, put the variables in `/etc/default/solax-relay` and run `chmod 600
 
 ## Coming soon
 
-- **MQTT publishing with Home Assistant discovery.** The relay will publish every live frame to your own MQTT broker, so Home Assistant receives the values locally without polling.
 - **Webhook push.** The relay will send each live frame as JSON to a URL you choose.
 - **Logs for Loki.** The messages as logs, next to the metrics.
 

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -64,6 +65,10 @@ func main() {
 	certDir := flag.String("cert-dir", "", "directory of cert.pem, key.pem and upstream.pin (default: directory of -db)")
 	names := flag.String("names", "", "comma-separated ip=label pairs shown in the dashboard")
 	localClients := flag.String("local-clients", "", "comma-separated source addresses answered locally from the start; the dashboard switch changes this at run time")
+	mqttURL := flag.String("mqtt", "", "MQTT broker URL, for example tcp://10.0.4.25:1883; publishes every live frame with Home Assistant discovery")
+	mqttAuth := flag.String("mqtt-auth-file", "", "file with the MQTT user:password")
+	mqttPrefix := flag.String("mqtt-prefix", "solax-relay", "MQTT topic prefix for the state and status topics")
+	mqttDiscovery := flag.String("mqtt-discovery-prefix", "homeassistant", "Home Assistant discovery prefix")
 	webAuth := flag.String("web-auth-file", "", "file with user:password; when set the dashboard and API require HTTP basic auth")
 	storeCreds := flag.Bool("store-credentials", false, "store the MQTT user name and password of the inverters as sent; by default they are masked before storage")
 	tz := flag.String("tz", "Local", "time zone name sent to inverters and used by the dashboard (Local = host zone)")
@@ -167,6 +172,21 @@ func main() {
 		log.Fatalf("web: %v", err)
 	}
 	var handler http.Handler = web
+	if *mqttURL != "" {
+		cfg := MQTTConfig{Broker: *mqttURL, Prefix: strings.Trim(*mqttPrefix, "/"), DiscoveryPrefix: strings.Trim(*mqttDiscovery, "/")}
+		if *mqttAuth != "" {
+			if cfg.User, cfg.Password, err = readAuthFile(*mqttAuth); err != nil {
+				log.Fatalf("mqtt-auth-file: %v", err)
+			}
+		}
+		publisher, err := StartMQTT(ctx, cfg, web.Inverters)
+		if err != nil {
+			log.Fatalf("mqtt: %v", err)
+		}
+		store.OnLiveFrame(publisher.FrameStored)
+		defer publisher.Shutdown()
+		log.Printf("publishing to MQTT broker %s after every live frame", cfg.Broker)
+	}
 	if OTLPEnabled() {
 		exporter, err := StartOTLP(ctx, web.MetricPoints)
 		if err != nil {
@@ -184,13 +204,9 @@ func main() {
 		log.Fatalf("web: %s is not a loopback address; set -web-auth-file or listen on 127.0.0.1", *webAddr)
 	}
 	if *webAuth != "" {
-		raw, err := os.ReadFile(*webAuth)
+		user, pass, err := readAuthFile(*webAuth)
 		if err != nil {
 			log.Fatalf("web-auth-file: %v", err)
-		}
-		user, pass, ok := strings.Cut(strings.TrimSpace(string(raw)), ":")
-		if !ok || user == "" || pass == "" {
-			log.Fatal("web-auth-file: expected user:password")
 		}
 		handler = BasicAuth(handler, user, pass)
 	}
@@ -210,4 +226,16 @@ func main() {
 	<-webDone
 	wg.Wait()
 	relay.Shutdown(5 * time.Second)
+}
+
+func readAuthFile(path string) (user, pass string, err error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", "", err
+	}
+	user, pass, ok := strings.Cut(strings.TrimSpace(string(raw)), ":")
+	if !ok || user == "" || pass == "" {
+		return "", "", fmt.Errorf("expected user:password")
+	}
+	return user, pass, nil
 }
