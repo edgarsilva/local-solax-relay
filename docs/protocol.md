@@ -110,7 +110,7 @@ Every write was answered by a 72-byte `base/bup` frame. Its end is `05 00 82 00 
 
 ### Settings read: `base/bup/SN` (406 bytes)
 
-The answer to a settings read. The token starts at byte 31. From byte 64 the data is a table of 16-bit little-endian words (`w0`, `w1`, and so on). Word `n` is at byte `64 + 2n`. After a settings read, the frame is the same on every read apart from the token and the CRC. The values below were compared with the "Advanced Settings" page of the app on one inverter set to the "User Defined" safety profile (31 of its 33 input fields: the 30 numeric fields on 5 reads, 150 comparisons with no difference, and the password). The ranges that the page prints do not limit the stored values: for example the unit used here stores UnderVoltage L3 = 90 V (range 0-44) and an upper voltage of 285 V (range 220-280).
+The answer to a settings read. The token starts at byte 31. From byte 64 the data is a table of 16-bit little-endian words (`w0`, `w1`, and so on). Word `n` is at byte `64 + 2n`. After a settings read, the frame is the same on every read apart from the token and the CRC. The values below were compared with the "Advanced Settings" page of the app on three inverters set to the "User Defined" safety profile (the 30 numeric fields on each unit with no difference, and the password on one unit; the password word w103 is the same on all three). The three inverters have 2, 4 and 4 panels and different outputs, and their tables are identical word for word, so panel count and output are not stored in this table. The ranges that the page prints do not limit the stored values: for example the unit used here stores UnderVoltage L3 = 90 V (range 0-44) and an upper voltage of 285 V (range 220-280).
 
 Status: *verified* means the value occurs once in the table, so only that word can be the field. *tentative* means the value occurs in other words too, and the field is placed by the order of the page and by the groups of words that go together.
 
@@ -132,11 +132,11 @@ The inverter also sends this frame on its own, without a request from the cloud.
 
 Not known:
 
-- Which of the duplicated words belongs to the reconnect group and which to the connection group (w7 and w8, w22-w25, w36-w39). The unit used here had the same value in both groups.
+- Which of the duplicated words belongs to the reconnect group and which to the connection group (w7 and w8, w22-w25, w36-w39). The three units used here had the same value in both groups.
 - The two ObservationTime fields (value 0 on the unit used here) and the switches: Gradient Enable (twice), Island_Ctrl and Ctrl_PRatio (Disable or Enable), Mode Select (off, Over Excited, Under Excited, Fixed Q Power), and TriPhaseACMasterSet (Off or On). Every switch was in its off state, so its word is one of the many words with value 0. TripPhaseACAbnEn and FvrtHoldUpEn are shown by the app and cannot be changed. Please compare two inverters with different settings to place them.
 - w21 (value 2900, that is 290.0 V on the unit used here), and all words after w43 except w103.
 
 ### Safety profile: `loc/safety/SN` (114 bytes)
 
-Seen only after a settings read, together with `base/bup`. The data is small numbers and is the same on every read of one inverter. It is probably the safety profile (the app lists countries and "User Defined"), but no field is decoded.
+Seen only after a settings read, together with `base/bup`. The data is small numbers. It is the same on every read of one inverter, and the same on all three inverters used here, apart from the serial number (at bytes 6-19 and 27-40) and the CRC. It is probably the safety profile (the app lists countries and "User Defined"), but no field is decoded.
 
