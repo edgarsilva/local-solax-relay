@@ -172,6 +172,8 @@ func main() {
 		log.Fatalf("web: %v", err)
 	}
 	var handler http.Handler = web
+	exports := NewExports(ctx, store, web)
+	web.SetExports(exports)
 	if *mqttURL != "" {
 		cfg := MQTTConfig{Broker: *mqttURL, Prefix: strings.Trim(*mqttPrefix, "/"), DiscoveryPrefix: strings.Trim(*mqttDiscovery, "/")}
 		if *mqttAuth != "" {
@@ -179,27 +181,21 @@ func main() {
 				log.Fatalf("mqtt-auth-file: %v", err)
 			}
 		}
-		publisher, err := StartMQTT(ctx, cfg, web.Inverters)
-		if err != nil {
+		if err := exports.LockMQTT(cfg, "the -mqtt flag"); err != nil {
 			log.Fatalf("mqtt: %v", err)
 		}
-		store.OnLiveFrame(publisher.FrameStored)
-		defer publisher.Shutdown()
 		log.Printf("publishing to MQTT broker %s after every live frame", cfg.Broker)
 	}
 	if OTLPEnabled() {
-		exporter, err := StartOTLP(ctx, web.MetricPoints)
-		if err != nil {
+		if err := exports.LockOTLP("the OTEL_EXPORTER_OTLP_ENDPOINT variable"); err != nil {
 			log.Fatalf("otlp: %v", err)
 		}
-		store.OnLiveFrame(exporter.FrameStored)
-		defer func() {
-			flush, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			exporter.Shutdown(flush)
-		}()
 		log.Print("exporting metrics over OTLP after every live frame")
 	}
+	if err := exports.Load(); err != nil {
+		log.Fatalf("saved export settings: %v", err)
+	}
+	defer exports.Shutdown()
 	if *webAuth == "" && !loopbackAddr(*webAddr) {
 		log.Fatalf("web: %s is not a loopback address; set -web-auth-file or listen on 127.0.0.1", *webAddr)
 	}

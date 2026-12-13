@@ -8,6 +8,7 @@
 <body>
 <div class="wrap">
   <header class="top">
+    <a class="cog" href="/settings{{if .Private}}?privacy=1{{end}}" aria-label="Settings and exports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
     <div class="eyebrow">local solax relay · your inverters, your data, read locally</div>
     <h1>Your <em>own</em> solar data</h1>
     <p class="lede">The inverters talk to this relay. It stores every message and serves it as JSON. A connection is marked as cloud when the relay still forwards it to SolaX, and local when the relay answers it alone.</p>
@@ -351,6 +352,7 @@
 <style>{{template "style"}}</style>
 </head><body><div class="wrap">
 <header class="top">
+  <a class="cog" href="/settings" aria-label="Settings and exports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
   <div class="eyebrow">local solax relay · reference</div>
   <h1>Every frame <em>shape</em></h1>
   <p class="lede">One row for each kind of message seen on the wire: direction, packet type, topic and size. Sizes of a message are listed when they differ. This page is a snapshot of the stored frames and does not refresh. <a href="/">Back to the dashboard</a></p>
@@ -407,7 +409,22 @@ a { color:var(--accent); text-underline-offset:3px; text-decoration-thickness:1p
 a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:4px; }
 code { font-family:var(--font-mono); font-size:.85em; background:var(--code-bg); padding:.1em .4em; border-radius:5px; }
 
-.top { display:grid; gap:18px; }
+.top { display:grid; gap:18px; position:relative; }
+.cog { position:absolute; top:0; right:0; display:inline-flex; align-items:center; gap:7px; font-family:var(--font-mono); font-size:12px; padding:6px 14px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--muted); text-decoration:none; }
+.cog:hover, .cog:focus-visible { border-color:var(--accent); color:var(--accent); }
+.cog svg { width:16px; height:16px; }
+@media (max-width:700px) { .cog { position:static; justify-self:start; } }
+.panel { padding:22px; display:grid; gap:14px; }
+.panel h2 { font-family:var(--font-display); font-weight:400; font-size:1.7rem; }
+.panel form { display:grid; gap:12px; max-width:560px; }
+.panel label.f { display:grid; gap:4px; font-size:13px; color:var(--muted); }
+.panel label.f input[type=text], .panel label.f input[type=password], .panel label.f input[type=url] { font:inherit; font-family:var(--font-mono); font-size:13px; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:var(--surface-2); color:var(--fg); }
+.panel label.chk { display:flex; gap:8px; align-items:center; font-size:14px; }
+.panel .state { font-family:var(--font-mono); font-size:12px; color:var(--muted); }
+.panel .note { font-size:13px; color:var(--muted); max-width:64ch; }
+.flash { padding:10px 14px; border-radius:10px; border:1px solid var(--accent-soft); background:var(--accent-soft); color:var(--accent); font-size:14px; }
+.flash.err { border-color:#c0392b; background:transparent; color:#c0392b; }
+.panel pre { font-family:var(--font-mono); font-size:12px; background:var(--code-bg); padding:12px; border-radius:8px; overflow-x:auto; }
 .eyebrow { font-family:var(--font-mono); font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
 h1 { font-family:var(--font-display); font-weight:400; font-size:clamp(2.6rem,7vw,4.2rem); line-height:1; letter-spacing:-.01em; text-wrap:balance; }
 h1 em { color:var(--accent); font-style:italic; }
@@ -539,6 +556,7 @@ pre { margin:0; padding:14px 16px; background:var(--code-bg); border-radius:12px
 @media (max-width:700px) { .frame { grid-template-columns:1fr auto; } }</style>
 </head><body><div class="wrap">
 <header class="top">
+  <a class="cog" href="/settings{{if .Private}}?privacy=1{{end}}" aria-label="Settings and exports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
   <div class="eyebrow">local solax relay · history</div>
   <h1>{{.Title}}</h1>
   <p class="lede">{{.Lede}} <a href="/{{if .Private}}?privacy=1{{end}}">Back to the dashboard</a></p>

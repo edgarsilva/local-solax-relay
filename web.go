@@ -48,6 +48,7 @@ type Web struct {
 	tpl   *template.Template
 	ctl   CloudControl
 	mux   http.Handler
+	exp   *Exports
 
 	mu       sync.Mutex
 	serials  []string
@@ -103,6 +104,9 @@ func NewWeb(store *Store, names map[string]string, loc *time.Location, ctl Cloud
 	mux.HandleFunc("GET /shapes", w.shapes)
 	mux.HandleFunc("GET /messages", w.messages)
 	mux.HandleFunc("GET /connections", w.connections)
+	mux.HandleFunc("GET /settings", w.settings)
+	mux.HandleFunc("POST /settings/mqtt", w.saveMQTT)
+	mux.HandleFunc("POST /settings/otlp", w.saveOTLP)
 	assets, _ := fs.Sub(webFS, "web")
 	mux.Handle("GET /favicon.svg", w.cached(http.FileServerFS(assets)))
 	fonts, _ := fs.Sub(webFS, "web/fonts")
@@ -927,4 +931,99 @@ func (w *Web) apiSeries(rw http.ResponseWriter, r *http.Request) {
 	}
 	rw.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(rw).Encode(out)
+}
+
+// SetExports lets the settings page change the exports.
+func (w *Web) SetExports(e *Exports) { w.exp = e }
+
+type settingsView struct {
+	Exports ExportsView
+	Private bool
+	Saved   string
+	Error   string
+	Host    string
+}
+
+func (w *Web) settings(rw http.ResponseWriter, r *http.Request) {
+	if w.exp == nil {
+		http.NotFound(rw, r)
+		return
+	}
+	ev, err := w.exp.View()
+	v := settingsView{Exports: ev, Private: w.private(r), Saved: r.URL.Query().Get("saved"), Error: r.URL.Query().Get("error"), Host: r.Host}
+	w.render(rw, r, "settings.html", v, err)
+}
+
+func (w *Web) settingsRedirect(rw http.ResponseWriter, r *http.Request, section string, err error) {
+	q := url.Values{}
+	if err != nil {
+		q.Set("error", err.Error())
+	} else {
+		q.Set("saved", section)
+	}
+	if w.private(r) {
+		q.Set("privacy", "1")
+	}
+	http.Redirect(rw, r, "/settings?"+q.Encode()+"#"+section, http.StatusSeeOther)
+}
+
+func keepIfEmpty(r *http.Request, field, clear, current string) string {
+	if r.PostForm.Get(clear) == "1" {
+		return ""
+	}
+	if v := r.PostForm.Get(field); v != "" {
+		return v
+	}
+	return current
+}
+
+func (w *Web) saveMQTT(rw http.ResponseWriter, r *http.Request) {
+	if w.exp == nil {
+		http.NotFound(rw, r)
+		return
+	}
+	r.Body = http.MaxBytesReader(rw, r.Body, 8192)
+	if err := r.ParseForm(); err != nil {
+		http.Error(rw, "bad form", http.StatusBadRequest)
+		return
+	}
+	var cur MQTTSettings
+	if _, err := w.store.loadSetting(settingMQTT, &cur); err != nil {
+		log.Printf("settings: %v", err)
+		http.Error(rw, "internal error", http.StatusInternalServerError)
+		return
+	}
+	next := MQTTSettings{
+		Enabled:         r.PostForm.Get("enabled") == "1",
+		Broker:          strings.TrimSpace(r.PostForm.Get("broker")),
+		User:            strings.TrimSpace(r.PostForm.Get("user")),
+		Password:        keepIfEmpty(r, "password", "clear_password", cur.Password),
+		Prefix:          strings.TrimSpace(r.PostForm.Get("prefix")),
+		DiscoveryPrefix: strings.TrimSpace(r.PostForm.Get("discovery_prefix")),
+	}
+	w.settingsRedirect(rw, r, "mqtt", w.exp.ApplyMQTT(next))
+}
+
+func (w *Web) saveOTLP(rw http.ResponseWriter, r *http.Request) {
+	if w.exp == nil {
+		http.NotFound(rw, r)
+		return
+	}
+	r.Body = http.MaxBytesReader(rw, r.Body, 8192)
+	if err := r.ParseForm(); err != nil {
+		http.Error(rw, "bad form", http.StatusBadRequest)
+		return
+	}
+	var cur OTLPSettings
+	if _, err := w.store.loadSetting(settingOTLP, &cur); err != nil {
+		log.Printf("settings: %v", err)
+		http.Error(rw, "internal error", http.StatusInternalServerError)
+		return
+	}
+	next := OTLPSettings{
+		Enabled:  r.PostForm.Get("enabled") == "1",
+		Endpoint: strings.TrimSpace(r.PostForm.Get("endpoint")),
+		Headers:  keepIfEmpty(r, "headers", "clear_headers", cur.Headers),
+	}
+	w.settingsRedirect(rw, r, "otlp", w.exp.ApplyOTLP(next))
 }

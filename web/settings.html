@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings · Local SolaX Relay</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>{{template "style"}}</style>
+</head><body><div class="wrap">
+<header class="top">
+  <div class="eyebrow">local solax relay · settings</div>
+  <h1>Where the <em>data</em> goes</h1>
+  <p class="lede">Choose how the relay shares the inverter values. Each export runs after every live frame and never slows the inverters. <a href="/{{if .Private}}?privacy=1{{end}}">Back to the dashboard</a></p>
+</header>
+{{if .Error}}<div class="flash err" role="alert">Not saved: {{.Error}}</div>{{end}}
+{{if .Saved}}<div class="flash" role="status">Saved.</div>{{end}}
+{{with .Exports}}
+<section class="block"><div class="box panel" id="mqtt">
+  <h2>MQTT and Home Assistant</h2>
+  <p class="note">Publishes each inverter as a device with discovery, so Home Assistant shows the sensors without YAML.</p>
+  <div class="state">{{if .MQTTState}}Status: {{.MQTTState}}{{else}}Status: off{{end}}</div>
+  {{if .MQTTBy}}
+  <p class="note">Set by {{.MQTTBy}}. Remove it from the service settings to edit it here.</p>
+  <p class="note">Broker <code>{{.MQTT.Broker}}</code>{{if .MQTT.User}}, user <code>{{.MQTT.User}}</code>{{end}}.</p>
+  {{else}}
+  <form method="post" action="/settings/mqtt">
+    <label class="chk"><input type="checkbox" name="enabled" value="1" {{if .MQTT.Enabled}}checked{{end}}> Publish to MQTT</label>
+    <label class="f">Broker address<input type="text" name="broker" value="{{.MQTT.Broker}}" placeholder="tcp://10.0.4.25:1883" autocomplete="off" spellcheck="false"></label>
+    <label class="f">User<input type="text" name="user" value="{{.MQTT.User}}" autocomplete="off" spellcheck="false"></label>
+    <label class="f">Password{{if .HasMQTTPw}} (saved, leave empty to keep it){{end}}<input type="password" name="password" value="" autocomplete="new-password"></label>
+    {{if .HasMQTTPw}}<label class="chk"><input type="checkbox" name="clear_password" value="1"> Remove the saved password</label>{{end}}
+    <label class="f">Topic prefix<input type="text" name="prefix" value="{{.MQTT.Prefix}}" placeholder="solax-relay" autocomplete="off" spellcheck="false"></label>
+    <label class="f">Home Assistant discovery prefix<input type="text" name="discovery_prefix" value="{{.MQTT.DiscoveryPrefix}}" placeholder="homeassistant" autocomplete="off" spellcheck="false"></label>
+    <div><button class="btn" type="submit">Save MQTT</button></div>
+  </form>
+  {{end}}
+</div></section>
+<section class="block"><div class="box panel" id="otlp">
+  <h2>OpenTelemetry and Grafana</h2>
+  <p class="note">Pushes the metrics to an OpenTelemetry collector, for example a Grafana LGTM stack, after every live frame.</p>
+  <div class="state">{{if .OTLPState}}Status: {{.OTLPState}}{{else}}Status: off{{end}}</div>
+  {{if .OTLPBy}}
+  <p class="note">Set by {{.OTLPBy}}. Remove it from the service settings to edit it here.</p>
+  {{else}}
+  <form method="post" action="/settings/otlp">
+    <label class="chk"><input type="checkbox" name="enabled" value="1" {{if .OTLP.Enabled}}checked{{end}}> Push to OpenTelemetry</label>
+    <label class="f">Collector address (OTLP over HTTP)<input type="text" name="endpoint" value="{{.OTLP.Endpoint}}" placeholder="http://10.0.10.10:4318" autocomplete="off" spellcheck="false"></label>
+    <label class="f">Headers{{if .HasOTLPHdr}} (saved, leave empty to keep them){{end}}<input type="password" name="headers" value="" placeholder="name=value,name2=value2" autocomplete="new-password"></label>
+    {{if .HasOTLPHdr}}<label class="chk"><input type="checkbox" name="clear_headers" value="1"> Remove the saved headers</label>{{end}}
+    <div><button class="btn" type="submit">Save OpenTelemetry</button></div>
+  </form>
+  {{end}}
+</div></section>
+{{end}}
+<section class="block"><div class="box panel" id="prometheus">
+  <h2>Prometheus</h2>
+  <p class="note">Always on. Point a Prometheus scrape at <code>/metrics</code> of this relay.</p>
+  <pre>scrape_configs:
+  - job_name: solax-relay
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["{{.Host}}"]</pre>
+</div></section>
+<section class="block"><div class="box panel" id="api">
+  <h2>JSON API</h2>
+  <p class="note">Always on. <a href="/api/inverters{{if .Private}}?privacy=1{{end}}"><code>/api/inverters</code></a> has the latest values of each inverter. <code>/api/series</code> has the history and <code>/api/frames</code> has the stored messages.</p>
+</div></section>
+</div></body></html>

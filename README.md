@@ -150,6 +150,16 @@ sensor:
 
 Use `value_json.energy_today_kwh` for the energy of the day (`device_class: energy`, `unit_of_measurement: kWh`, `state_class: total_increasing`). The inverters send new values every 5 minutes, so a shorter `scan_interval` adds nothing.
 
+## Settings page
+
+The cog button at the top right of every page opens `/settings`. It has one section for each way to export the data:
+
+- **MQTT and Home Assistant:** broker, user, password and topic prefixes. The section shows if the relay is connected.
+- **OpenTelemetry and Grafana:** the collector address and optional headers. The section shows the result of the last export.
+- **Prometheus and JSON API:** always on, with the address to use.
+
+A saved change starts at once, without a restart. The relay keeps the password and the headers in its database and never shows them again. Leave the field empty to keep the saved value. If you start the relay with `-mqtt` or `OTEL_EXPORTER_OTLP_ENDPOINT`, that section is read-only and says where the value comes from. If you use `-web-auth-file`, the page needs the same login as the dashboard.
+
 ## MQTT and Home Assistant
 
 The relay can publish every live frame to your own MQTT broker, with Home Assistant discovery. Each inverter shows up as a device with its sensors, without any YAML.
@@ -222,10 +232,9 @@ With systemd, put the variables in `/etc/default/solax-relay` and run `chmod 600
 
 ## Coming soon
 
-- **Webhook push.** The relay will send each live frame as JSON to a URL you choose.
 - **Logs for Loki.** The messages as logs, next to the metrics.
 
-Until then, poll the JSON API as shown above.
+Until then, use the JSON API as shown above.
 
 ## Run it with Docker
 

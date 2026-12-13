@@ -64,6 +64,9 @@ type OTLPExporter struct {
 	notify   chan struct{}
 	done     chan struct{}
 	cancel   context.CancelFunc
+	mu       sync.Mutex
+	status   string
+	statusAt time.Time
 }
 
 // FrameStored asks for an export soon. It never blocks.
@@ -72,6 +75,19 @@ func (e *OTLPExporter) FrameStored() {
 	case e.notify <- struct{}{}:
 	default:
 	}
+}
+
+// Status describes the result of the last export.
+func (e *OTLPExporter) Status(loc *time.Location) string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.status + " (" + e.statusAt.In(loc).Format("15:04:05") + ")"
+}
+
+func (e *OTLPExporter) setStatus(s string) {
+	e.mu.Lock()
+	e.status, e.statusAt = s, time.Now()
+	e.mu.Unlock()
 }
 
 func (e *OTLPExporter) loop(ctx context.Context) {
@@ -95,6 +111,9 @@ func (e *OTLPExporter) loop(ctx context.Context) {
 		flush, cancel := context.WithTimeout(ctx, 10*time.Second)
 		if err := e.provider.ForceFlush(flush); err != nil {
 			log.Printf("otlp export: %v", err)
+			e.setStatus("export failed: " + err.Error())
+		} else {
+			e.setStatus("last export ok")
 		}
 		cancel()
 	}
@@ -112,8 +131,8 @@ func (e *OTLPExporter) Shutdown(ctx context.Context) error {
 // stored, and every few minutes as a heartbeat. The endpoint, headers and
 // service name come from the standard OTEL_* environment variables.
 // OTEL_METRIC_EXPORT_INTERVAL (milliseconds) changes the heartbeat.
-func StartOTLP(ctx context.Context, source func() ([]metricPoint, error)) (*OTLPExporter, error) {
-	exporter, err := otlpmetrichttp.New(ctx)
+func StartOTLP(ctx context.Context, source func() ([]metricPoint, error), opts ...otlpmetrichttp.Option) (*OTLPExporter, error) {
+	exporter, err := otlpmetrichttp.New(ctx, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("otlp exporter: %w", err)
 	}
@@ -167,7 +186,7 @@ func StartOTLP(ctx context.Context, source func() ([]metricPoint, error)) (*OTLP
 		return nil, fmt.Errorf("otlp callback: %w", err)
 	}
 	loopCtx, cancel := context.WithCancel(ctx)
-	e := &OTLPExporter{provider: provider, snap: snap, notify: make(chan struct{}, 1), done: make(chan struct{}), cancel: cancel}
+	e := &OTLPExporter{provider: provider, snap: snap, notify: make(chan struct{}, 1), done: make(chan struct{}), cancel: cancel, status: "waiting for the next frame", statusAt: time.Now()}
 	go e.loop(loopCtx)
 	return e, nil
 }

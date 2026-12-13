@@ -217,6 +217,8 @@ type MQTTPublisher struct {
 	discovered map[string]bool
 	lastFrame  map[string]int64
 	failing    bool
+	status     string
+	statusAt   time.Time
 }
 
 // FrameStored asks for a publish soon. It never blocks.
@@ -225,6 +227,19 @@ func (p *MQTTPublisher) FrameStored() {
 	case p.notify <- struct{}{}:
 	default:
 	}
+}
+
+// Status describes the broker connection and the last publish result.
+func (p *MQTTPublisher) Status(loc *time.Location) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.status + " (" + p.statusAt.In(loc).Format("15:04:05") + ")"
+}
+
+func (p *MQTTPublisher) setStatus(s string) {
+	p.mu.Lock()
+	p.status, p.statusAt = s, time.Now()
+	p.mu.Unlock()
 }
 
 func (p *MQTTPublisher) reset() {
@@ -255,6 +270,11 @@ func (p *MQTTPublisher) loop(ctx context.Context) {
 		p.mu.Lock()
 		changed := (err != nil) != p.failing
 		p.failing = err != nil
+		if err != nil {
+			p.status, p.statusAt = "publish failed: "+err.Error(), time.Now()
+		} else {
+			p.status, p.statusAt = "connected, last publish", time.Now()
+		}
 		p.mu.Unlock()
 		if err != nil && changed {
 			log.Printf("mqtt publish: %v", err)
@@ -326,7 +346,7 @@ func (s *pahoSender) Publish(topic string, retain bool, payload []byte) error {
 
 func (s *pahoSender) Disconnect() { s.client.Disconnect(250) }
 
-func newPahoSender(cfg MQTTConfig, onConnect func()) (*pahoSender, error) {
+func newPahoSender(cfg MQTTConfig, onConnect func(), onStatus func(string)) (*pahoSender, error) {
 	host, _ := os.Hostname()
 	opts := paho.NewClientOptions().
 		AddBroker(cfg.Broker).
@@ -340,10 +360,14 @@ func newPahoSender(cfg MQTTConfig, onConnect func()) (*pahoSender, error) {
 		SetWill(cfg.statusTopic(), mqttPayloadOffline, 1, true)
 	opts.SetOnConnectHandler(func(c paho.Client) {
 		log.Printf("mqtt connected to %s", cfg.Broker)
+		onStatus("connected")
 		c.Publish(cfg.statusTopic(), 1, true, mqttPayloadOnline)
 		onConnect()
 	})
-	opts.SetConnectionLostHandler(func(_ paho.Client, err error) { log.Printf("mqtt connection lost: %v", err) })
+	opts.SetConnectionLostHandler(func(_ paho.Client, err error) {
+		log.Printf("mqtt connection lost: %v", err)
+		onStatus("connection lost: " + err.Error())
+	})
 	return &pahoSender{client: paho.NewClient(opts)}, nil
 }
 
@@ -352,10 +376,11 @@ func newPahoSender(cfg MQTTConfig, onConnect func()) (*pahoSender, error) {
 func StartMQTT(ctx context.Context, cfg MQTTConfig, source func() ([]Telemetry, error)) (*MQTTPublisher, error) {
 	p := &MQTTPublisher{cfg: cfg, source: source, notify: make(chan struct{}, 1), done: make(chan struct{})}
 	p.reset()
+	p.status, p.statusAt = "connecting", time.Now()
 	sender, err := newPahoSender(cfg, func() {
 		p.reset()
 		p.FrameStored()
-	})
+	}, p.setStatus)
 	if err != nil {
 		return nil, err
 	}
@@ -363,11 +388,11 @@ func StartMQTT(ctx context.Context, cfg MQTTConfig, source func() ([]Telemetry, 
 	loopCtx, cancel := context.WithCancel(ctx)
 	p.cancel = cancel
 	go p.loop(loopCtx)
-	go connectUntilUp(loopCtx, sender.client)
+	go connectUntilUp(loopCtx, sender.client, p.setStatus)
 	return p, nil
 }
 
-func connectUntilUp(ctx context.Context, c paho.Client) {
+func connectUntilUp(ctx context.Context, c paho.Client, onStatus func(string)) {
 	last := ""
 	for {
 		tok := c.Connect()
@@ -380,6 +405,7 @@ func connectUntilUp(ctx context.Context, c paho.Client) {
 		}
 		if err.Error() != last {
 			last = err.Error()
+			onStatus("cannot connect: " + last)
 			log.Printf("mqtt connect: %v (retrying every %s)", err, mqttRetryEvery)
 		}
 		select {
